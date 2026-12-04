@@ -53,3 +53,14 @@ Findings
 - [x] v0.15.10 tagged: release green (12 assets + cask), brew 0.15.10, daemon relaunched on it
 - [x] LICENSE added (Apache-2.0, Copyright 2026 Illumio, Inc.), packaged in deb/rpm (420adc4)
 - [x] v0.15.11 tagged (1a5ac47): release green (12 assets + cask), brew 0.15.11, daemon relaunched on it (pid 58922)
+- [x] Spike (2026-12-04): rule hit count surfacing — feasible via PCE Reports API only; hit counting disabled on demo PCE; see memory reference_rule_hit_count
+
+## rule-hit-count plugin (2026-12-04)
+- [x] Scaffold rule-hit-count/ (plugin.yaml, .plugger/metadata.yaml, Dockerfile, requirements.txt, plugger_sdk.py copy, README.md)
+- [x] main.py: status check (template enabled + firewall_settings scopes), report create/poll/download, CSV parse, SQLite history (/data), rolling + daily windows
+- [x] Dashboard: status banner w/ enable steps, summary cards, unused rules, top rules, per-ruleset table, daily trend chart, console links
+- [x] Plugger report publish (unused rules digest, REPORT_INTERVAL_DAYS)
+- [x] Unit tests for CSV parse + history math (pytest, no PCE)
+- [x] Registry entry, portal card + PLUGIN_DOCS + order, README table + counts (portal changelog card: at the next plugger tag)
+- [x] Validators, docker build, install on local daemon, verify dashboard against demo PCE
+- [ ] End-to-end against a PCE with hit counting enabled (demo PCE has it off; enabling = firewall_settings + provision + template, user's call)

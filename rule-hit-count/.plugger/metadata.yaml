@@ -1,0 +1,64 @@
+plugger: v1
+
+ports:
+  - port: 8080
+    protocol: tcp
+    name: dashboard
+    description: Rule Hit Count dashboard
+    type: ui
+    path: /
+
+config:
+  - name: POLL_INTERVAL
+    description: Seconds between collection runs (the PCE aggregates hits per day, so once a day is the useful minimum)
+    required: false
+    type: int
+    default: "86400"
+  - name: LOOKBACK_DAYS
+    description: Rolling window (days, max 90) for the hit totals and the unused-rule view; the PCE keeps hit counts for 90 days
+    required: false
+    type: int
+    default: "90"
+  - name: UNUSED_DAYS
+    description: A rule with no hit for this many days is flagged unused
+    required: false
+    type: int
+    default: "30"
+  - name: BACKFILL_DAYS
+    description: How many missing days of per-day history to fetch per run (one PCE report per day)
+    required: false
+    type: int
+    default: "7"
+  - name: REPORT_TIMEOUT
+    description: Seconds to wait for the PCE to generate one report
+    required: false
+    type: int
+    default: "900"
+  - name: REPORT_INTERVAL_DAYS
+    description: Publish an unused-rules digest to plugger outputs every N days (0 = never)
+    required: false
+    type: int
+    default: "7"
+  - name: DELETE_PCE_REPORTS
+    description: Delete the generated reports from the PCE after downloading them
+    required: false
+    type: bool
+    default: "true"
+  - name: PCE_TLS_SKIP_VERIFY
+    description: Skip TLS certificate verification
+    required: false
+    type: bool
+    default: "true"
+
+volumes:
+  - path: /data
+    description: SQLite history of per-day rule hits (survives restarts)
+    required: false
+
+info:
+  title: Rule Hit Count
+  version: "0.1.0"
+  description: "Per-rule hit counts from the PCE's Rule Hit Count report — unused rules, top rules, per-day history beyond the PCE's 90-day window, rule-set breakdown"
+  author: Illumio
+  license: Apache-2.0
+  homepage: https://github.com/illumio-community/illumio-plugger/tree/main/rule-hit-count

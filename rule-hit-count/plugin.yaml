@@ -1,0 +1,45 @@
+apiVersion: plugger/v1
+name: rule-hit-count
+version: 0.1.0
+image: plugger-rule-hit-count:latest
+access: readonly
+
+schedule:
+  mode: daemon
+
+env:
+  - name: POLL_INTERVAL
+    required: false
+    default: "86400"
+  - name: LOOKBACK_DAYS
+    required: false
+    default: "90"
+  - name: UNUSED_DAYS
+    required: false
+    default: "30"
+  - name: BACKFILL_DAYS
+    required: false
+    default: "7"
+  - name: REPORT_TIMEOUT
+    required: false
+    default: "900"
+  - name: REPORT_INTERVAL_DAYS
+    required: false
+    default: "7"
+  - name: DELETE_PCE_REPORTS
+    required: false
+    default: "true"
+  - name: PCE_TLS_SKIP_VERIFY
+    required: false
+    default: "true"
+
+health:
+  endpoint: /healthz
+  port: 8080
+  interval: 30s
+  timeout: 5s
+  retries: 3
+
+resources:
+  memoryLimit: 512m
+  cpuLimit: "1.0"

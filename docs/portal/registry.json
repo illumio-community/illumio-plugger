@@ -185,6 +185,27 @@
       "access": "readwrite"
     },
     {
+      "name": "rule-hit-count",
+      "version": "0.1.0",
+      "image": "ghcr.io/illumio-community/plugger-rule-hit-count:0.1.0",
+      "description": "Per-rule hit counts from the PCE's Rule Hit Count report — never-hit, idle and active rules joined onto the active policy, per-day history beyond the PCE's 90 days, rule-set breakdown, digest to outputs",
+      "mode": "daemon",
+      "has_ui": true,
+      "language": "python",
+      "tags": [
+        "policy",
+        "rulesets",
+        "hygiene",
+        "cleanup",
+        "hit-count",
+        "reports"
+      ],
+      "author": "Illumio",
+      "homepage": "https://github.com/illumio-community/illumio-plugger/tree/main/rule-hit-count",
+      "maturity": "preview",
+      "access": "readonly"
+    },
+    {
       "name": "rule-scheduler",
       "version": "0.1.1",
       "image": "ghcr.io/illumio-community/plugger-rule-scheduler:0.1.1",

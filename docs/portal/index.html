@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Plugger — Plugin Framework for Illumio PCE</title>
-<meta name="description" content="Manage Illumio PCE plugins as Docker containers. Auto-restart, health checks, cron scheduling, web dashboard, AI-assisted policy, plugin registry. 32 plugins with full documentation.">
+<meta name="description" content="Manage Illumio PCE plugins as Docker containers. Auto-restart, health checks, cron scheduling, web dashboard, AI-assisted policy, plugin registry. 33 plugins with full documentation.">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <script>
@@ -118,7 +118,7 @@ html:not(.dark) .docs-content ul,html:not(.dark) .docs-content ol { color:#37415
         Plugin Framework for<br><span class="gradient-text">Illumio PCE</span>
     </h1>
     <p class="text-xl text-gray-300 max-w-2xl mx-auto mb-10 fade-in fade-d1">
-        The agent-native Illumio plugin framework. Manage PCE plugins as Docker containers. Python SDK, shared reporting bus (Slack/Teams/email/webhook), web dashboard, AI-assisted policy, and a plugin registry with 32 plugins.
+        The agent-native Illumio plugin framework. Manage PCE plugins as Docker containers. Python SDK, shared reporting bus (Slack/Teams/email/webhook), web dashboard, AI-assisted policy, and a plugin registry with 33 plugins.
     </p>
     <p class="text-sm text-gray-400 max-w-2xl mx-auto mb-10 -mt-6 fade-in fade-d1">
         Agent-native means plugger is built to be authored and operated by AI coding agents: Claude Code scaffolds plugins through the build-plugin skill, the dashboard, HTTP APIs and reporting bus are all drivable by an agent, and the Python SDK keeps a working plugin to roughly 50 lines.
@@ -138,7 +138,7 @@ html:not(.dark) .docs-content ul,html:not(.dark) .docs-content ol { color:#37415
 <!-- Stats -->
 <section class="py-8 px-6 border-y border-gray-800">
 <div class="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-5 gap-6 text-center">
-    <div class="fade-in"><div class="text-3xl font-bold text-blue-400">32</div><div class="text-xs text-gray-400 mt-1">Plugins</div></div>
+    <div class="fade-in"><div class="text-3xl font-bold text-blue-400">33</div><div class="text-xs text-gray-400 mt-1">Plugins</div></div>
     <div class="fade-in fade-d1"><div class="text-3xl font-bold text-green-400">4</div><div class="text-xs text-gray-400 mt-1">Output Channels</div></div>
     <div class="fade-in fade-d2"><div class="text-3xl font-bold text-purple-400">Python</div><div class="text-xs text-gray-400 mt-1">SDK Included</div></div>
     <div class="fade-in fade-d3"><div class="text-3xl font-bold text-yellow-400">Multi</div><div class="text-xs text-gray-400 mt-1">Arch (amd64/arm64)</div></div>
@@ -240,7 +240,7 @@ html:not(.dark) .docs-content ul,html:not(.dark) .docs-content ol { color:#37415
 
     <!-- Category filters -->
     <div class="flex flex-wrap gap-2 justify-center mb-8">
-        <button onclick="filterPlugins('all')" class="cat-pill active text-xs px-3 py-1.5 rounded-full border border-gray-700 text-gray-400" data-cat="all">All (32)</button>
+        <button onclick="filterPlugins('all')" class="cat-pill active text-xs px-3 py-1.5 rounded-full border border-gray-700 text-gray-400" data-cat="all">All (33)</button>
         <button onclick="filterPlugins('monitoring')" class="cat-pill text-xs px-3 py-1.5 rounded-full border border-gray-700 text-gray-400" data-cat="monitoring">Monitoring</button>
         <button onclick="filterPlugins('policy')" class="cat-pill text-xs px-3 py-1.5 rounded-full border border-gray-700 text-gray-400" data-cat="policy">Policy & Compliance</button>
         <button onclick="filterPlugins('ai')" class="cat-pill text-xs px-3 py-1.5 rounded-full border border-gray-700 text-gray-400" data-cat="ai">AI-Powered</button>
@@ -577,6 +577,22 @@ html:not(.dark) .docs-content ul,html:not(.dark) .docs-content ol { color:#37415
             <p class="text-sm text-gray-300 mb-3">Dependency intelligence beyond policy — blast radius, SPOF detection, compliance boundaries, change impact analysis, D3.js dependency graph.</p>
             <div class="flex items-center justify-between">
                 <code class="text-xs text-gray-400 select-all">plugger install app-dependency-intel</code>
+                <span class="text-xs text-blue-400 hover:text-blue-300">Docs →</span>
+            </div>
+        </div>
+
+        <!-- Rule Hit Count -->
+        <div class="card bg-dark-800 rounded-xl border border-gray-700 p-5 glow fade-in fade-d2 cursor-pointer" data-plugin="rule-hit-count" data-categories="policy,operations" data-maturity="preview" onclick="showDocs('rule-hit-count')">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-white font-semibold">Rule Hit Count</h3>
+                <div class="flex gap-1">
+                    <span class="text-xs px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">daemon</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">new</span>
+                </div>
+            </div>
+            <p class="text-sm text-gray-300 mb-3">Per-rule hit counts from the PCE's Rule Hit Count report — never-hit, idle and active rules joined onto the active policy, per-day history beyond the PCE's 90 days, rule-set breakdown and a digest to your outputs.</p>
+            <div class="flex items-center justify-between">
+                <code class="text-xs text-gray-400 select-all">plugger install rule-hit-count</code>
                 <span class="text-xs text-blue-400 hover:text-blue-300">Docs →</span>
             </div>
         </div>
@@ -2857,7 +2873,7 @@ plugger search --repo my-registry
     icon: "share",
     readme: `# Publishing Your Own Plugin Registry
 
-Plugger supports multiple plugin registries. The official registry ships with 32 plugins, but you can create your own registry to distribute custom plugins within your organization or to the community.
+Plugger supports multiple plugin registries. The official registry ships with 33 plugins, but you can create your own registry to distribute custom plugins within your organization or to the community.
 
 ## How Plugin Registries Work
 
@@ -4492,6 +4508,79 @@ Approval-based policy workflow engine for Illumio PCE. Integrates with Policy Gi
 
 See the [external repository](https://github.com/alexgoller/illumio-policy-gitops) for installation instructions and full documentation.`
 },
+"rule-hit-count": {
+    title: "Rule Hit Count",
+    mode: "daemon",
+    tags: ["policy","operations"],
+    readme: `# Rule Hit Count
+
+> **Status: Preview** — built against PCE 25.2, needs validation on more environments. Read-only with respect to policy: it creates (and by default deletes) PCE *reports*, never rules or settings.
+
+Which rules actually do work? The PCE counts rule hits on the VENs, but only shows them through the **Rule Hit Count Report** — a file you generate by hand and that forgets everything older than 90 days. This plugin drives that report over the API every day and turns it into a live view:
+
+- **Never hit / idle / active** per rule, joined onto the active policy so rules the report does not mention still show up as unused
+- **Per-day history** in SQLite under \`/data\`, so trends keep going past the PCE's 90-day window
+- **Rule sets by hits**, allow / deny / enforcement-boundary breakdown, who-talks-to-whom summary per rule, link into the PCE console
+- **Digest to plugger outputs** (Slack, Teams, email, webhook, Splunk): "N rules never hit in 90 days", every \`REPORT_INTERVAL_DAYS\`
+- **CSV export** of the current table
+
+## Install
+
+\`\`\`bash
+plugger install rule-hit-count
+\`\`\`
+
+## Enable rule hit counting on the PCE (once)
+
+Rule hit counting is **off by default** and enabled over the REST API only (PCE 23.5.10+ / SaaS 24.2+, VEN 23.2.30+). The dashboard shows a banner with these steps while it is off.
+
+\`\`\`bash
+PCE=https://pce.example.com:8443/api/v2/orgs/1
+
+# 1. VENs count hits — [[]] = all workloads; use label scopes to narrow it down
+curl -u "$PCE_API_KEY:$PCE_API_SECRET" -X PUT "$PCE/sec_policy/draft/firewall_settings" \\
+  -H 'Content-Type: application/json' -d '{"rule_hit_count_enabled_scopes":[[]]}'
+
+# 2. provision the firewall settings
+curl -u "$PCE_API_KEY:$PCE_API_SECRET" -X POST "$PCE/sec_policy" -H 'Content-Type: application/json' \\
+  -d '{"update_description":"Enable rule hit count","change_subset":{"firewall_settings":[{"href":"/orgs/1/sec_policy/draft/firewall_settings"}]}}'
+
+# 3. enable the report on the PCE
+curl -u "$PCE_API_KEY:$PCE_API_SECRET" -X PUT "$PCE/report_templates/rule_hit_count_report" \\
+  -H 'Content-Type: application/json' -d '{"enabled":true}'
+\`\`\`
+
+## How a collection run works
+
+1. Check \`report_templates/rule_hit_count_report\` and the active \`firewall_settings\` — is counting on? If not, record it and stop.
+2. For every UTC day since the last collected one (at most \`BACKFILL_DAYS\` per run): create a report for that day, poll until done, download the CSV, store per-rule hits.
+3. One more report for the rolling \`LOOKBACK_DAYS\` window → totals and "days since last hit" per rule.
+4. Fetch the active rule sets, enforcement boundaries, label groups, IP lists and services → rule catalogue with rule numbers and a readable \`consumers → providers : services\` summary; join the report onto it.
+5. Publish the digest if one is due.
+
+Each report is deleted from the PCE after download (\`DELETE_PCE_REPORTS=false\` keeps them).
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| \`POLL_INTERVAL\` | \`86400\` | Seconds between runs (the PCE aggregates per day) |
+| \`LOOKBACK_DAYS\` | \`90\` | Rolling window for totals / unused view (max 90) |
+| \`UNUSED_DAYS\` | \`30\` | No hit for this many days ⇒ idle; never hit ⇒ never hit |
+| \`BACKFILL_DAYS\` | \`7\` | Missing history days fetched per run |
+| \`REPORT_TIMEOUT\` | \`900\` | Seconds to wait for one PCE report |
+| \`REPORT_INTERVAL_DAYS\` | \`7\` | Digest cadence (0 = never) |
+| \`DELETE_PCE_REPORTS\` | \`true\` | Remove generated reports from the PCE |
+| \`PCE_TLS_SKIP_VERIFY\` | \`true\` | Skip TLS verification |
+
+## Caveats (from Illumio's documentation)
+
+- Only active rules are counted; disabled and Essential rules are not. Overlapping rules each count the same flow; max 100 rule IDs per flow entry.
+- Server and endpoint VENs only, no cloud flows. Limits: 75k rules, 25k VENs.
+- The PCE keeps hit counts for 90 days (last-hit timestamps forever); the plugin's own history starts at its first run.
+- The API key needs permission to generate reports.
+`
+},
 "usage-explorer": {
     title: "Usage Explorer",
     mode: "daemon",
@@ -5498,7 +5587,7 @@ Nozomi asset schemas vary by product (Vantage vs. Guardian), version, and sensor
 // Render docs accordion
 function renderDocsAccordion() {
     const container = document.getElementById('docs-accordion');
-    const order = ['ai-security-report','ai-assisted-rules','app-dependency-intel','policy-resolver','usage-explorer','network-discovery','vmaps-handler','pce-health-monitor','traffic-reporter','policy-diff','pce-events','pce-posture-report','pce-expiry-watch','stale-workloads','rule-scheduler','ven-fleet-manager','palo-alto-dag-sync','fortigate-sync','vcenter-sync','ad-label-sync','remedy-cmdb-sync','ztna-sync','infoblox-ipam-sync','workload-isolator','policy-gitops','policy-workflow','policy-backup','dragos-sync','nozomi-sync','meraki-sync','ise-sync','flowpilot'];
+    const order = ['ai-security-report','ai-assisted-rules','app-dependency-intel','policy-resolver','usage-explorer','rule-hit-count','network-discovery','vmaps-handler','pce-health-monitor','traffic-reporter','policy-diff','pce-events','pce-posture-report','pce-expiry-watch','stale-workloads','rule-scheduler','ven-fleet-manager','palo-alto-dag-sync','fortigate-sync','vcenter-sync','ad-label-sync','remedy-cmdb-sync','ztna-sync','infoblox-ipam-sync','workload-isolator','policy-gitops','policy-workflow','policy-backup','dragos-sync','nozomi-sync','meraki-sync','ise-sync','flowpilot'];
     let html = '';
     for (const id of order) {
         const plugin = PLUGIN_DOCS[id];
@@ -5572,6 +5661,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDocs();
         "ai-security-report": "readonly",
         "app-dependency-intel": "readonly",
         "usage-explorer": "readonly",
+        "rule-hit-count": "readonly",
         "dragos-sync": "readwrite",
         "flowpilot": "readwrite",
         "fortigate-sync": "readonly",
