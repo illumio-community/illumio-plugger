@@ -5036,22 +5036,22 @@ Three tabs:
 "vmaps-handler": {
     title: "Vulnerability Maps Handler",
     mode: "daemon",
-    tags: ["vulnerability","vmaps","nessus","qualys","tenable","scanner","security"],
+    tags: ["vulnerability","vmaps","nessus","qualys","tenable","rapid7","scanner","security"],
     readme: `# Vulnerability Maps Handler
 
-Import vulnerability scan results into Illumio PCE vulnerability maps (vmaps). Vmaps overlay vulnerability data on Illumio\\'s application dependency map, giving security teams a combined view of segmentation posture and vulnerability exposure per workload.
+Import vulnerability scan results from Nessus, Qualys, Tenable and Rapid7 InsightVM (via its Qualys-compatible export) into Illumio PCE vulnerability maps (vmaps). Vmaps overlay vulnerability data on Illumio's application dependency map, giving security teams a combined view of segmentation posture and vulnerability exposure per workload.
 
 ## Install
 
-\\\`\\\`\\\`bash
+\`\`\`bash
 plugger install vmaps-handler
-\\\`\\\`\\\`
+\`\`\`
 
 ## What Are Vmaps?
 
-Illumio\\'s **Vulnerability Maps** feature enriches the dependency map with per-workload vulnerability data. Each workload can have associated vulnerability reports containing detected CVEs, severity scores, and exposure details. When vmaps data is present the Illumination map renders workloads with a vulnerability risk colour overlay, letting you see which segmentation boundaries protect vulnerable assets and where lateral movement risk is highest.
+Illumio's **Vulnerability Maps** feature enriches the dependency map with per-workload vulnerability data. Each workload can have associated vulnerability reports containing detected CVEs, severity scores, and exposure details. When vmaps data is present the Illumination map renders workloads with a vulnerability risk colour overlay, letting you see which segmentation boundaries protect vulnerable assets and where lateral movement risk is highest.
 
-This plugin automates the process of getting scan data from external vulnerability scanners into the PCE\\'s vmaps API.
+This plugin automates the process of getting scan data from external vulnerability scanners into the PCE's vmaps API.
 
 ## Input Modes
 
@@ -5059,44 +5059,54 @@ This plugin automates the process of getting scan data from external vulnerabili
 
 Upload scan result files directly through the dashboard or API:
 
-| Scanner Type | File Format | \\\`SCANNER_TYPE\\\` value |
+| Scanner Type | File Format | \`SCANNER_TYPE\` value |
 |-------------|-------------|----------------------|
-| Nessus | .nessus XML | \\\`nessus-file\\\` |
-| Qualys | XML export | \\\`qualys-file\\\` |
-| Tenable.sc | CSV export | \\\`tenable-sc-csv\\\` |
-| Tenable.io | CSV export | \\\`tenable-io-csv\\\` |
+| Nessus | .nessus XML | \`nessus-file\` |
+| Qualys | XML export | \`qualys-file\` |
+| Rapid7 InsightVM / Nexpose | QualysGuard Compatible XML Export report | \`qualys-file\` |
+| Tenable.sc | CSV export | \`tenable-sc-csv\` |
+| Tenable.io | CSV export | \`tenable-io-csv\` |
+
+### Rapid7 InsightVM / Nexpose
+
+There is no native Rapid7 parser yet. The supported path is the one Illumio's own CLI documents: export from InsightVM in Qualys-compatible XML and load it as Qualys.
+
+1. In the InsightVM console open **Reports → Create a report → Export**, choose the **QualysGuard Compatible XML Export** template, scope it to the sites, asset groups or scan you want, and generate it. Over the API: \`POST /api/3/reports\` with \`"format": "qualys-xml"\`, then generate and download the latest output.
+2. Upload the file through the dashboard with **Qualys XML** selected, or drop it into \`/data/imports/\` with \`SCANNER_TYPE=qualys-file\`.
+
+The import is labelled **qualys** in the PCE. The Qualys parser expects severities 1–5; an export carrying a severity outside that range (Rapid7 rates 1–10) imports as zero detections with an "Unknown severity level" warning in the logs — if you hit that, attach a sanitized export to an issue so the parser can learn Rapid7's scale. Rapid7's native XML Export 2.0 is the planned native format.
 
 ### API Pull
 
 Connect directly to scanner APIs for automated, scheduled imports:
 
-| Scanner | \\\`SCANNER_TYPE\\\` value | Auth Required |
+| Scanner | \`SCANNER_TYPE\` value | Auth Required |
 |---------|----------------------|---------------|
-| Qualys API | \\\`qualys-api\\\` | \\\`SCANNER_HOST\\\`, \\\`SCANNER_USER\\\`, \\\`SCANNER_PASSWORD\\\` |
-| Tenable.sc API | \\\`tenable-sc-api\\\` | \\\`SCANNER_HOST\\\`, \\\`SCANNER_ACCESS_KEY\\\`, \\\`SCANNER_SECRET_KEY\\\` |
-| Tenable.io API | \\\`tenable-io-api\\\` | \\\`SCANNER_ACCESS_KEY\\\`, \\\`SCANNER_SECRET_KEY\\\` |
+| Qualys API | \`qualys-api\` | \`SCANNER_HOST\`, \`SCANNER_USER\`, \`SCANNER_PASSWORD\` |
+| Tenable.sc API | \`tenable-sc-api\` | \`SCANNER_HOST\`, \`SCANNER_ACCESS_KEY\`, \`SCANNER_SECRET_KEY\` |
+| Tenable.io API | \`tenable-io-api\` | \`SCANNER_ACCESS_KEY\`, \`SCANNER_SECRET_KEY\` |
 
 ## Configuration
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| \\\`SCANNER_TYPE\\\` | (required) | Scanner type: \\\`nessus-file\\\`, \\\`qualys-file\\\`, \\\`tenable-sc-csv\\\`, \\\`tenable-io-csv\\\`, \\\`qualys-api\\\`, \\\`tenable-sc-api\\\`, \\\`tenable-io-api\\\` |
-| \\\`SCANNER_HOST\\\` | (empty) | Scanner API hostname (for API pull modes) |
-| \\\`SCANNER_USER\\\` | (empty) | Scanner API username (Qualys API) |
-| \\\`SCANNER_PASSWORD\\\` | (empty) | Scanner API password (Qualys API) |
-| \\\`SCANNER_ACCESS_KEY\\\` | (empty) | Scanner API access key (Tenable.sc / Tenable.io) |
-| \\\`SCANNER_SECRET_KEY\\\` | (empty) | Scanner API secret key (Tenable.sc / Tenable.io) |
-| \\\`REPORT_NAME\\\` | \\\`plugger-vmaps\\\` | Name for the vulnerability report created in PCE |
-| \\\`AUTHORITATIVE\\\` | \\\`false\\\` | If true, the report replaces all previous vuln data for matched workloads |
-| \\\`IMPORT_FILE\\\` | (empty) | Path to scan file for file-based import (alternative to dashboard upload) |
-| \\\`POLL_INTERVAL\\\` | \\\`0\\\` | Seconds between automatic API pulls (0 = manual only) |
+| \`SCANNER_TYPE\` | (required) | Scanner type: \`nessus-file\`, \`qualys-file\`, \`tenable-sc-csv\`, \`tenable-io-csv\`, \`qualys-api\`, \`tenable-sc-api\`, \`tenable-io-api\` |
+| \`SCANNER_HOST\` | (empty) | Scanner API hostname (for API pull modes) |
+| \`SCANNER_USER\` | (empty) | Scanner API username (Qualys API) |
+| \`SCANNER_PASSWORD\` | (empty) | Scanner API password (Qualys API) |
+| \`SCANNER_ACCESS_KEY\` | (empty) | Scanner API access key (Tenable.sc / Tenable.io) |
+| \`SCANNER_SECRET_KEY\` | (empty) | Scanner API secret key (Tenable.sc / Tenable.io) |
+| \`REPORT_NAME\` | \`plugger-vmaps\` | Name for the vulnerability report created in PCE |
+| \`AUTHORITATIVE\` | \`false\` | If true, the report replaces all previous vuln data for matched workloads |
+| \`IMPORT_FILE\` | (empty) | Path to scan file for file-based import (alternative to dashboard upload) |
+| \`POLL_INTERVAL\` | \`0\` | Seconds between automatic API pulls (0 = manual only) |
 
 ## How the Pipeline Works
 
 1. **Parse scan** — Reads the scan file or API response and extracts raw vulnerability records
 2. **Extract vulns + detections** — Normalises each finding into a vulnerability definition (CVE ID, title, score, severity) and a detection record (which IP was affected, port, protocol)
 3. **Fetch workloads** — Pulls all managed and unmanaged workloads from the PCE with their interface IP addresses
-4. **Match IPs** — Maps each detection\\'s IP address to a PCE workload. Unmatched IPs are logged and skipped
+4. **Match IPs** — Maps each detection's IP address to a PCE workload. Unmatched IPs are logged and skipped
 5. **Upload vuln definitions** — Creates or updates vulnerability definitions in the PCE in batches of 1000 to stay within API limits
 6. **Upload report with detections** — Creates a vulnerability report linking each detection to its matched workload, making the data visible in Illumination vmaps
 
@@ -5113,21 +5123,21 @@ The plugin dashboard provides:
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | \\\`/api/state\\\` | Current import state: stats, history, configuration |
-| POST | \\\`/api/import\\\` | Trigger an API-based import (uses configured scanner credentials) |
-| POST | \\\`/api/upload\\\` | Upload a scan file (multipart form, field: \\\`file\\\`) |
+| GET | \`/api/state\` | Current import state: stats, history, configuration |
+| POST | \`/api/import\` | Trigger an API-based import (uses configured scanner credentials) |
+| POST | \`/api/upload\` | Upload a scan file (multipart form, field: \`file\`) |
 
 ## Scanner Type Reference
 
 | Value | Mode | Description |
 |-------|------|-------------|
-| \\\`nessus-file\\\` | File | Nessus .nessus XML export |
-| \\\`qualys-file\\\` | File | Qualys XML vulnerability report |
-| \\\`tenable-sc-csv\\\` | File | Tenable.sc CSV export |
-| \\\`tenable-io-csv\\\` | File | Tenable.io CSV export |
-| \\\`qualys-api\\\` | API | Live pull from Qualys API |
-| \\\`tenable-sc-api\\\` | API | Live pull from Tenable.sc API |
-| \\\`tenable-io-api\\\` | API | Live pull from Tenable.io API |
+| \`nessus-file\` | File | Nessus .nessus XML export |
+| \`qualys-file\` | File | Qualys XML vulnerability report, or a Rapid7 InsightVM QualysGuard Compatible XML Export |
+| \`tenable-sc-csv\` | File | Tenable.sc CSV export |
+| \`tenable-io-csv\` | File | Tenable.io CSV export |
+| \`qualys-api\` | API | Live pull from Qualys API |
+| \`tenable-sc-api\` | API | Live pull from Tenable.sc API |
+| \`tenable-io-api\` | API | Live pull from Tenable.io API |
 
 ## Key Features
 

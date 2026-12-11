@@ -4,7 +4,7 @@
 [![Version](https://img.shields.io/badge/version-0.1.0-green)]()
 [![Mode](https://img.shields.io/badge/mode-daemon-orange)]()
 
-Import vulnerability scan data into Illumio PCE vulnerability maps (vmaps). Supports Nessus, Qualys, and Tenable file imports and live API pulls.
+Import vulnerability scan data into Illumio PCE vulnerability maps (vmaps). Supports Nessus, Qualys, and Tenable file imports and live API pulls, plus Rapid7 InsightVM / Nexpose through its Qualys-compatible export.
 
 ## What Are Vmaps?
 
@@ -44,6 +44,7 @@ Upload a scan export file through the dashboard or mount it into the container.
 |---|---|---|
 | Nessus Pro | `.nessus` XML | `nessus-file` |
 | Qualys | XML export | `qualys-file` |
+| Rapid7 InsightVM / Nexpose | "QualysGuard Compatible XML Export" report (see [below](#rapid7-insightvm--nexpose-file)) | `qualys-file` |
 | Tenable.sc | CSV export | `tenable-sc-csv` |
 | Tenable.io | CSV export | `tenable-io-csv` |
 
@@ -92,6 +93,38 @@ plugger env set vmaps-handler SCANNER_TYPE=nessus-file
 plugger env set vmaps-handler IMPORT_FILE=/data/imports/scan.nessus
 plugger run
 ```
+
+### Rapid7 InsightVM / Nexpose (File)
+
+There is no native Rapid7 parser yet. The supported path is the same one Illumio's
+own `ilo upload_vulnerability_report` CLI documents: export from InsightVM in
+Qualys-compatible XML and load it as Qualys.
+
+1. In the InsightVM console open **Reports → Create a report → Export**, pick the
+   **QualysGuard™ Compatible XML Export** template, scope it to the sites, asset
+   groups or scan you want, and generate it. Over the API this is
+   `POST /api/3/reports` with `"format": "qualys-xml"`, then `/generate` and
+   download the latest output.
+2. Upload the file through the dashboard with **Qualys XML** selected, or drop
+   it into `/data/imports/` and set the scanner type:
+
+```bash
+plugger env set vmaps-handler SCANNER_TYPE=qualys-file
+plugger env set vmaps-handler IMPORT_FILE=/data/imports/insightvm-export.xml
+plugger run
+```
+
+Notes:
+
+- The import is labelled **qualys** in the PCE (report type and `qualys-<id>`
+  vulnerability references) because the file is parsed by the Qualys importer.
+- The Qualys parser expects Qualys severities **1–5**. Rapid7 rates 1–10; if an
+  export carries a severity outside 1–5 (or none at all) the file imports as
+  **zero detections** with a "Unknown severity level" warning in the logs. If
+  you hit that, please attach a sanitized export to an issue so the parser can
+  be taught Rapid7's scale.
+- Rapid7's native **XML Export 2.0** and the **Basic Vulnerability Check Results
+  CSV** are not supported yet; XML Export 2.0 is the planned native format.
 
 ### Qualys API (Automated)
 

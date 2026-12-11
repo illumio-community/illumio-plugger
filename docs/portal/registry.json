@@ -533,7 +533,7 @@
       "name": "vmaps-handler",
       "version": "0.3.1",
       "image": "ghcr.io/illumio-community/plugger-vmaps-handler:0.3.1",
-      "description": "Import vulnerability scan data into Illumio PCE vulnerability maps (vmaps). Supports Nessus, Qualys, and Tenable file imports and live API pulls.",
+      "description": "Import vulnerability scan data into Illumio PCE vulnerability maps (vmaps). Supports Nessus, Qualys, and Tenable file imports and live API pulls, plus Rapid7 InsightVM via its Qualys-compatible export.",
       "mode": "daemon",
       "has_ui": true,
       "language": "python",
@@ -543,6 +543,7 @@
         "nessus",
         "qualys",
         "tenable",
+        "rapid7",
         "security"
       ],
       "author": "Illumio",

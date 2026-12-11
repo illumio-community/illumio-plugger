@@ -93,7 +93,7 @@ Analyzes PCE traffic flows to build an application dependency graph. Surfaces bl
 | [ai-assisted-rules](ai-assisted-rules/) | Policy advisor — blocked traffic analysis, tiered rule generation, label gap detection, LLM recommendations | Daemon + UI |
 | [pce-posture-report](pce-posture-report/) | Enforcement coverage, label coverage, policy rules scoring — HTML+JSON output | Cron |
 | [app-dependency-intel](app-dependency-intel/) | Application dependency graph — blast radius, SPOF detection, resiliency scoring, D3.js visualization | Daemon + UI |
-| [vmaps-handler](vmaps-handler/) | Import vulnerability scans into PCE vmaps — Nessus, Qualys, Tenable | Daemon + UI |
+| [vmaps-handler](vmaps-handler/) | Import vulnerability scans into PCE vmaps — Nessus, Qualys, Tenable, Rapid7 (Qualys-compatible export) | Daemon + UI |
 
 ### Policy Management
 
