@@ -72,3 +72,16 @@
 ## zsh: never use `path` as a loop variable
 - `for path in / /config` sets $PATH (zsh ties `path` to PATH) → every command
   in the loop body fails with "command not found: curl". Use `pg`, `url`, etc.
+
+## 2026-12-14 — zsh ate my image tags (`$p:latest`)
+- In zsh, `$p:latest` applies the `:l` (lowercase) history modifier and appends `atest`: a loop tagging
+  `docker build -t $p:latest` produced `policy-diffatest:latest`, and `docker images -q $p:latest` in the same
+  loop "confirmed" it. The real `policy-diff:latest` never changed, so the restarted container still showed
+  the old behaviour — I first blamed Docker file-share staleness. Write `${p}:latest` in zsh, always.
+- Before judging a fix from container logs, verify the image carries it:
+  `docker run --rm --entrypoint grep img -c <marker> /app/main.py`, and check `docker inspect -f '{{.Image}}'`.
+- `plugger restart` removes + recreates the container, so it picks up a rebuilt image — but only the image named
+  in the *installed* manifest (traffic-reporter runs the GHCR image, not a local `traffic-reporter:latest`).
+- `timeout N docker run ...` does not stop the container (signal goes to the client); use `docker run -d`, sleep,
+  `docker logs`, `docker rm -f`. Host venv installs of `illumio` hung twice; running pytest inside a plugin image
+  with a streamed `tar | docker run -i` source tree works in seconds.

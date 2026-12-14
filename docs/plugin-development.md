@@ -181,6 +181,16 @@ The SDK provides `app.pce`, `app.ensure_label(key, value)` (find-or-create label
 `app.report(...)`, `app.log`, `app.pce_link(href)`, `app.state` / `app.update_state(...)`,
 `app.trigger_poll()`, and a built-in `/healthz`.
 
+**PCE errors and retries:** the `illumio` SDK raises `IllumioApiException` with an empty
+message — the real error is only on `e.__cause__`, so `log.error("...: %s", e)` prints nothing
+useful. Use `describe_error(e)` (from `plugger_sdk`) in log lines; it renders the whole cause
+chain (`IllumioApiException <- HTTPError: 429 ...`). For calls that fail transiently — async
+traffic queries are rejected while another one is running, which happens when several plugins
+start at once — wrap them in `app.retry(fn, attempts=3, delay=5, what="Traffic query")`
+(exponential backoff, each failure logged with its cause, last one re-raised). And never let a
+failed query masquerade as an empty result: track whether it succeeded and skip the dependent
+logic for that cycle (see `stale-workloads`).
+
 **External API hygiene:**
 - Credentials are `secret: true` env vars (reference the names, never the values).
 - Prefer the vendor's official SDK — it handles pagination and rate-limit/429 backoff. `meraki-sync`
@@ -219,6 +229,7 @@ Every plugin container receives these from the global config:
 | `PCE_ORG_ID` | Organization ID |
 | `PCE_API_KEY` | PCE API key |
 | `PCE_API_SECRET` | PCE API secret |
+| `PCE_TLS_SKIP_VERIFY` | `"true"` (default) skips PCE certificate verification, `"false"` enforces it. Plugins must read it — never hardcode `verify=False` (issue #58); the SDK and the Python template handle it |
 
 Plus any variables from `plugin.yaml` env section and `metadata.yaml` config section. User overrides (set via `--env` or dashboard config UI) take highest priority.
 

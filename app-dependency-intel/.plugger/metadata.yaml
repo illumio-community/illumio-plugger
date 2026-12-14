@@ -52,7 +52,7 @@ volumes:
 
 info:
   title: Application Dependency Intelligence
-  version: "0.1.0"
+  version: "0.1.1"
   description: "Dependency analysis beyond policy — blast radius, SPOF detection, compliance boundaries, change impact, resiliency scoring"
   author: Illumio
   license: Apache-2.0

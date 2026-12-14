@@ -64,3 +64,22 @@ Findings
 - [x] Registry entry, portal card + PLUGIN_DOCS + order, README table + counts (portal changelog card: at the next plugger tag)
 - [x] Validators, docker build, install on local daemon, verify dashboard against demo PCE
 - [ ] End-to-end against a PCE with hit counting enabled (demo PCE has it off; enabling = firewall_settings + provision + template, user's call)
+
+## Issues #58 + #57 (2026-12-14)
+- [x] #58: honour PCE_TLS_SKIP_VERIFY — ai-assisted-rules, palo-alto-dag-sync, policy-diff, plugin-templates/python, policy-gitops action script (hardcoded verify=False)
+- [x] SDK: silence urllib3 InsecureRequestWarning when skip is intentional (one INFO line instead); describe_error() unwrapping __cause__; Plugin.retry() with backoff; copy to all 13 vendored SDKs
+- [x] #57: stale-workloads — retry traffic query, log the real cause, traffic_ok guard so a failed query never flags "no traffic"; surface in state + dashboard
+- [x] Logging: use describe_error around traffic queries in ai-security-report, ai-assisted-rules, ztna-sync, app-dependency-intel, policy-gitops action script (non-SDK plugins get a vendored helper)
+- [x] Tests: SDK describe_error/retry + stale-workloads traffic guard (pytest, no PCE)
+- [x] Version bumps (all touched plugins incl. SDK copies), registry, validators
+- [x] Rebuild policy-diff + traffic-reporter locally, verify TLS flag + warning gone; stale-workloads container smoke test
+- [ ] Commit, push, reply on #57 and #58
+
+### Review
+- Verified live on the demo PCE: policy-diff with PCE_TLS_SKIP_VERIFY=false connects with certificate
+  verification (0 urllib3 warnings; before: 48 per run); SDK plugins log one
+  "PCE TLS certificate verification disabled" line instead of a warning per request.
+- stale-workloads one-off: 221 workloads, traffic query ok, 47 stale; unit tests prove a failed query
+  (3 attempts, cause logged) yields traffic_check=failed and zero "no traffic" flags.
+- 23 tests pass (SDK 7, stale-workloads 3, rule-hit-count 13); registry + manifest validators pass.
+- Not done: portal changelog card (convention: at the next plugger tag).

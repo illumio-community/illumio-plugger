@@ -34,6 +34,11 @@ config:
     required: false
     type: int
     default: "168"
+  - name: TRAFFIC_RETRIES
+    description: Attempts for the Explorer traffic query before the cycle skips the "no traffic" check
+    required: false
+    type: int
+    default: "3"
   - name: PCE_TLS_SKIP_VERIFY
     description: Skip TLS certificate verification
     required: false
@@ -47,7 +52,7 @@ config:
 
 info:
   title: Stale Workloads
-  version: "0.1.1"
+  version: "0.1.2"
   description: Discover offline, unresponsive, and trafficless workloads — grouped by app|env with severity and cleanup recommendations
   author: Illumio
   license: Apache-2.0

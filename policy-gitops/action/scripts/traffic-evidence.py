@@ -18,6 +18,7 @@ import sys
 from datetime import datetime, timezone, timedelta
 
 import yaml
+import urllib3
 
 try:
     from illumio import PolicyComputeEngine
@@ -25,6 +26,17 @@ try:
     HAS_ILLUMIO = True
 except ImportError:
     HAS_ILLUMIO = False
+
+
+def describe_error(exc):
+    """Exception text with its cause chain (illumio SDK raises IllumioApiException with no message)."""
+    parts, seen, cur = [], set(), exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        msg = str(cur).strip()
+        parts.append(f"{type(cur).__name__}: {msg}" if msg else type(cur).__name__)
+        cur = cur.__cause__ or (None if cur.__suppress_context__ else cur.__context__)
+    return " <- ".join(parts)
 
 
 def get_pce():
@@ -43,7 +55,10 @@ def get_pce():
         username=os.environ.get("PCE_API_KEY", ""),
         password=os.environ.get("PCE_API_SECRET", ""),
     )
-    pce.set_tls_settings(verify=False)
+    skip = os.environ.get("PCE_TLS_SKIP_VERIFY", "true").lower() in ("true", "1", "yes")
+    pce.set_tls_settings(verify=not skip)
+    if skip:
+        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
     return pce
 
 
@@ -187,7 +202,7 @@ def query_traffic_for_rule(pce, rule, lookback_days):
         }
 
     except Exception as e:
-        return {"traffic_found": False, "error": str(e)}
+        return {"traffic_found": False, "error": describe_error(e)}
 
 
 def main():

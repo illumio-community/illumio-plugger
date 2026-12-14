@@ -11,7 +11,7 @@ from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 
 from illumio.explorer import TrafficQuery
-from plugger_sdk import Plugin
+from plugger_sdk import Plugin, describe_error
 
 app = Plugin("stale-workloads")
 
@@ -19,9 +19,42 @@ STALE_DAYS = int(app.env("STALE_DAYS", "7"))
 OFFLINE_HOURS = int(app.env("OFFLINE_HOURS", "24"))
 CHECK_TRAFFIC = app.env("CHECK_TRAFFIC", "true").lower() in ("true", "1")
 CLEANUP_ENABLED = app.env("ENABLE_CLEANUP", "false").lower() in ("true", "1")
+TRAFFIC_RETRIES = int(app.env("TRAFFIC_RETRIES", "3"))
 
 if CLEANUP_ENABLED:
     app.log.info("Cleanup ENABLED — unpair/delete actions available")
+
+
+def workload_hrefs_with_traffic(pce, now, lookback_hours):
+    """Return the set of workload hrefs seen in traffic over the lookback window.
+
+    Raises on failure (after retries) so the caller can tell "no traffic" apart
+    from "could not check" — an empty result must never be mistaken for the
+    former when the query itself failed (issue #57).
+    """
+    query = TrafficQuery.build(
+        start_date=(now - timedelta(hours=lookback_hours)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        end_date=now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        policy_decisions=["allowed", "blocked", "potentially_blocked", "unknown"],
+        max_results=50000,
+    )
+    flows = app.retry(
+        lambda: pce.get_traffic_flows_async(query_name="plugger-stale-workloads", traffic_query=query),
+        attempts=TRAFFIC_RETRIES, delay=10, what="Traffic query",
+    )
+    hrefs = set()
+    for f in flows:
+        flow = f.to_json() if hasattr(f, 'to_json') else (f.__dict__ if hasattr(f, '__dict__') else f)
+        if isinstance(flow, str):
+            flow = json.loads(flow)
+        if isinstance(flow, dict):
+            for side in ("src", "dst"):
+                ep = flow.get(side, {})
+                if isinstance(ep, dict):
+                    wl = ep.get("workload", {}) or {}
+                    if isinstance(wl, dict) and wl.get("href"):
+                        hrefs.add(wl["href"])
+    return hrefs
 
 
 # ---------------------------------------------------------------------------
@@ -50,33 +83,18 @@ def check_stale(pce):
     offline_threshold = now - timedelta(hours=OFFLINE_HOURS)
 
     active_workload_hrefs = set()
+    traffic_ok = False          # only trust "no traffic" when the query succeeded
+    traffic_error = None
     if CHECK_TRAFFIC:
+        lookback = int(app.env("TRAFFIC_LOOKBACK_HOURS", "168"))
         try:
-            lookback = int(app.env("TRAFFIC_LOOKBACK_HOURS", "168"))
-            query = TrafficQuery.build(
-                start_date=(now - timedelta(hours=lookback)).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                end_date=now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                policy_decisions=["allowed", "blocked", "potentially_blocked", "unknown"],
-                max_results=50000,
-            )
-            flows = pce.get_traffic_flows_async(
-                query_name="plugger-stale-workloads",
-                traffic_query=query,
-            )
-            for f in flows:
-                flow = f.to_json() if hasattr(f, 'to_json') else (f.__dict__ if hasattr(f, '__dict__') else f)
-                if isinstance(flow, str):
-                    flow = json.loads(flow)
-                if isinstance(flow, dict):
-                    for side in ("src", "dst"):
-                        ep = flow.get(side, {})
-                        if isinstance(ep, dict):
-                            wl = ep.get("workload", {}) or {}
-                            if isinstance(wl, dict) and wl.get("href"):
-                                active_workload_hrefs.add(wl["href"])
+            active_workload_hrefs = workload_hrefs_with_traffic(pce, now, lookback)
+            traffic_ok = True
             app.log.info("Found %d workloads with traffic in last %dh", len(active_workload_hrefs), lookback)
         except Exception as e:
-            app.log.warning("Traffic check failed: %s", e)
+            traffic_error = describe_error(e)
+            app.log.error("Traffic check failed after %d attempts — skipping the 'no traffic' "
+                          "reason this cycle: %s", TRAFFIC_RETRIES, traffic_error)
 
     stale = []
     by_app_env = defaultdict(list)
@@ -128,7 +146,7 @@ def check_stale(pce):
             reasons.append("no heartbeat data")
             severity = "warning"
 
-        if CHECK_TRAFFIC and href and href not in active_workload_hrefs:
+        if traffic_ok and href and href not in active_workload_hrefs:
             reasons.append("no traffic")
             if severity == "info":
                 severity = "warning"
@@ -179,6 +197,9 @@ def check_stale(pce):
         },
         "by_app_env": {k: len(v) for k, v in by_app_env.items()},
         "by_reason": dict(by_reason),
+        # "ok" | "failed" | "disabled" — the dashboard warns when a cycle ran without traffic data
+        "traffic_check": "ok" if traffic_ok else ("failed" if CHECK_TRAFFIC else "disabled"),
+        "traffic_error": traffic_error,
         "error": None,
     })
 
@@ -285,6 +306,8 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         <div id="status" class="text-sm text-gray-400"></div>
     </div>
 
+    <div id="traffic-warning" class="hidden mb-6 rounded-xl border border-yellow-700/50 bg-yellow-900/20 px-5 py-3 text-sm text-yellow-200"></div>
+
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8" id="stats"></div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
@@ -355,6 +378,13 @@ function update(data) {
     chartApps.data.datasets[0].data = apps.map(a=>a[1]);
     chartApps.update('none');
     renderTable();
+    const tw = document.getElementById('traffic-warning');
+    if (data.traffic_check === 'failed') {
+        tw.textContent = 'Traffic query failed this cycle — "no traffic" was not evaluated, counts below exclude it. ' + (data.traffic_error || '');
+        tw.classList.remove('hidden');
+    } else {
+        tw.classList.add('hidden');
+    }
     document.getElementById('status').textContent = data.error ? 'Error: '+data.error : 'Check #'+(data.check_count||0)+' · '+timeAgo(data.last_check);
     document.getElementById('footer').textContent = 'Threshold: '+s.stale_days_threshold+'d heartbeat, '+s.offline_hours_threshold+'h offline';
 }
@@ -418,4 +448,5 @@ def render():
     return DASHBOARD_HTML
 
 
-app.run()
+if __name__ == "__main__":
+    app.run()

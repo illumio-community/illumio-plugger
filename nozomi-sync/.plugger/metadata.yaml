@@ -81,7 +81,7 @@ config:
 
 info:
   title: Nozomi Sync
-  version: "0.2.1"
+  version: "0.2.2"
   description: "Sync OT/ICS/IoT asset inventory from Nozomi Networks (Vantage or Guardian) into Illumio as unmanaged workloads with labels (type, zone, Purdue level, vendor, criticality)."
   author: Illumio
   license: Apache-2.0

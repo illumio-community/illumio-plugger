@@ -24,6 +24,7 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from xml.etree import ElementTree as ET
 
 from illumio import PolicyComputeEngine
+import urllib3
 
 logging.basicConfig(
     level=logging.INFO,
@@ -58,7 +59,10 @@ def get_pce():
         username=os.environ["PCE_API_KEY"],
         password=os.environ["PCE_API_SECRET"],
     )
-    pce.set_tls_settings(verify=False)
+    skip = os.environ.get("PCE_TLS_SKIP_VERIFY", "true").lower() in ("true", "1", "yes")
+    pce.set_tls_settings(verify=not skip)
+    if skip:
+        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
     return pce
 
 

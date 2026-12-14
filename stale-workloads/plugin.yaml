@@ -1,6 +1,6 @@
 apiVersion: plugger/v1
 name: stale-workloads
-version: 0.1.1
+version: 0.1.2
 image: stale-workloads:latest
 access: readwrite
 
@@ -23,6 +23,9 @@ env:
   - name: TRAFFIC_LOOKBACK_HOURS
     required: false
     default: "168"
+  - name: TRAFFIC_RETRIES
+    required: false
+    default: "3"
   - name: PCE_TLS_SKIP_VERIFY
     required: false
     default: "true"

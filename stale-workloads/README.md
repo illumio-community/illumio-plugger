@@ -73,6 +73,7 @@ plugger already manages.
 | `OFFLINE_HOURS` | `24` | Hours a workload's `online` field must reflect offline before... *(see note below — currently informational, see [How it works](#how-it-works))* |
 | `CHECK_TRAFFIC` | `true` | Also flag workloads with zero traffic flows in the lookback window |
 | `TRAFFIC_LOOKBACK_HOURS` | `168` | Traffic lookback window in hours (default 7 days) |
+| `TRAFFIC_RETRIES` | `3` | Attempts for the Explorer traffic query (backoff 10s, 20s, ...) before the cycle gives up on the traffic check |
 | `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS certificate verification against the PCE |
 | `ENABLE_CLEANUP` | `false` | Enable the unpair/delete actions on the dashboard and their API endpoints (disabled by default for safety) |
 
@@ -97,6 +98,14 @@ Each poll cycle evaluates every workload against these signals:
   up to 50,000 flows) and builds a set of every workload href seen as either
   source or destination. Any workload not in that set is flagged
   `no traffic` (severity raised to `warning` if it was still `info`).
+  If the query fails (the PCE rejects concurrent async queries when several
+  plugins start at once, for example) it is retried `TRAFFIC_RETRIES` times
+  with backoff; if it still fails the cycle runs **without** the traffic
+  check — nothing is flagged `no traffic`, the log shows the real error with
+  its cause, the dashboard shows a warning banner and `/api/stale` reports
+  `traffic_check: "failed"`. A failed query is never mistaken for "no
+  traffic", so cleanup can't be pointed at the whole fleet by a transient
+  error.
 - **Unmanaged** — any workload with no `agent.href` (no VEN) is
   unconditionally flagged `unmanaged`. This is added regardless of the
   workload's online/heartbeat/traffic status, so **every unmanaged workload
@@ -153,6 +162,7 @@ Both cleanup endpoints return `403` with `{"error": "Cleanup disabled. Set ENABL
 | No stale workloads ever reported, even though you know some are offline | Check `PCE_HOST`/credentials are valid and the API key can list `/workloads`; check plugin logs for `Failed to fetch workloads` |
 | Every unmanaged workload shows up as stale | Expected — see [How it works](#how-it-works). Unmanaged workloads are always included, usually at `info` severity |
 | "No traffic" flagged for workloads you know are active | Traffic check only looks at the Explorer flow history for `TRAFFIC_LOOKBACK_HOURS`; increase the window, or confirm the PCE's Explorer data retention covers that period. Check logs for `Traffic check failed` |
+| Dashboard shows "Traffic query failed this cycle" | The Explorer query failed `TRAFFIC_RETRIES` times; the log line `Traffic check failed after N attempts` carries the cause (e.g. a 429 from concurrent async queries). The cycle's results are still valid, minus the `no traffic` reason; the next poll retries |
 | Traffic check disabled entirely / slow polling | Set `CHECK_TRAFFIC=false` to skip the Explorer query if you only care about heartbeat/offline status |
 | Cleanup buttons missing on the dashboard | `ENABLE_CLEANUP` is `false` (the default) — set it to `true` and restart the plugin |
 | Cleanup API calls return 403 | Same as above — cleanup is gated by `ENABLE_CLEANUP` |

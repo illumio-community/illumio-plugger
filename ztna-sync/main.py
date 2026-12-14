@@ -81,6 +81,17 @@ label_cache = {}
 # PCE helpers
 # ---------------------------------------------------------------------------
 
+def describe_error(exc):
+    """Exception text with its cause chain (illumio SDK raises IllumioApiException with no message)."""
+    parts, seen, cur = [], set(), exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        msg = str(cur).strip()
+        parts.append(f"{type(cur).__name__}: {msg}" if msg else type(cur).__name__)
+        cur = cur.__cause__ or (None if cur.__suppress_context__ else cur.__context__)
+    return " <- ".join(parts)
+
+
 def get_pce():
     pce = PolicyComputeEngine(
         url=os.environ["PCE_HOST"],
@@ -170,7 +181,7 @@ def build_applications(pce):
                             ports_by_dst[ip].add((port, proto_str))
             log.info("Analyzed traffic: %d destination IPs with ports", len(ports_by_dst))
         except Exception as e:
-            log.error("Traffic query failed: %s", e)
+            log.error("Traffic query failed: %s", describe_error(e))
 
     # Group workloads by label keys
     groups = defaultdict(lambda: {"workloads": [], "ips": set(), "ports": set(), "labels": {}})

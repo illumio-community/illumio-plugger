@@ -21,9 +21,15 @@ available in code, /healthz reports started_at and uptime_seconds, and any
 dashboard element with a data-plugger-uptime attribute shows a live uptime,
 e.g. <footer>Up <span data-plugger-uptime></span></footer>.
 
+Errors: describe_error(e) renders an exception with its cause chain (the illumio
+SDK raises IllumioApiException with an empty message; the real error is on
+__cause__). app.retry(fn, attempts=3, delay=5, what="traffic query") retries a
+transient PCE call with backoff and logs each failure that way.
+
 Env vars injected by plugger:
     PCE_HOST, PCE_PORT, PCE_ORG_ID, PCE_API_KEY, PCE_API_SECRET
     PLUGGER_PLUGIN_NAME, PLUGGER_URL, PLUGGER_WEBHOOK_TOKEN
+    PCE_TLS_SKIP_VERIFY (default "true"): "false" enables certificate verification
 """
 
 import json
@@ -171,6 +177,25 @@ def format_uptime(seconds):
     return f"{s}s"
 
 
+def describe_error(exc):
+    """Describe an exception, following the cause chain until there is a message.
+
+    The illumio SDK re-raises failures as ``IllumioApiException`` with no args,
+    so ``str(e)`` is empty and the real error is only on ``e.__cause__``.
+    Returns e.g. "IllumioApiException <- HTTPError: 429 Too Many Requests".
+    """
+    parts = []
+    seen = set()
+    cur = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        msg = str(cur).strip()
+        name = type(cur).__name__
+        parts.append(f"{name}: {msg}" if msg else name)
+        cur = cur.__cause__ or (None if cur.__suppress_context__ else cur.__context__)
+    return " <- ".join(parts)
+
+
 def _inject_theme(html, uptime_seconds=None, started_at=None):
     """Splice the theme snippet (and, when uptime_seconds is given, the uptime
     meta tag and script) in after <head>. Returns html unchanged when it is not
@@ -284,6 +309,29 @@ class Plugin:
     def env(self, name, default=""):
         return os.environ.get(name, default)
 
+    # -- Resilience --
+
+    def retry(self, fn, attempts=3, delay=5, what="operation", exceptions=(Exception,)):
+        """Call fn() up to `attempts` times with exponential backoff (delay, 2x, 4x...).
+
+        Each failure is logged with its full cause chain (see describe_error);
+        the last failure is re-raised. Use for PCE calls that fail transiently,
+        e.g. async traffic queries rejected while another one is running.
+        """
+        last = None
+        for attempt in range(1, attempts + 1):
+            try:
+                return fn()
+            except exceptions as e:
+                last = e
+                if attempt == attempts:
+                    break
+                wait = delay * (2 ** (attempt - 1))
+                self._log.warning("%s failed (attempt %d/%d): %s — retrying in %ds",
+                                  what, attempt, attempts, describe_error(e), wait)
+                time.sleep(wait)
+        raise last
+
     # -- PCE --
 
     @property
@@ -299,8 +347,16 @@ class Plugin:
                 username=os.environ["PCE_API_KEY"],
                 password=os.environ["PCE_API_SECRET"],
             )
-            verify = os.environ.get("PCE_TLS_SKIP_VERIFY", "true").lower() != "true"
-            pce.set_tls_settings(verify=verify)
+            skip = os.environ.get("PCE_TLS_SKIP_VERIFY", "true").lower() in ("true", "1", "yes")
+            pce.set_tls_settings(verify=not skip)
+            if skip:
+                # Operator asked for it: say so once instead of urllib3 warning on every request.
+                try:
+                    import urllib3
+                    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+                except Exception:
+                    pass
+                self._log.info("PCE TLS certificate verification disabled (PCE_TLS_SKIP_VERIFY=true)")
             self._pce = pce
             self._log.info("Connected to PCE: %s", pce.base_url)
         return self._pce

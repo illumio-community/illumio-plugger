@@ -222,6 +222,17 @@ COMPLIANCE_MAP = {
 # PCE helpers
 # ---------------------------------------------------------------------------
 
+def describe_error(exc):
+    """Exception text with its cause chain (illumio SDK raises IllumioApiException with no message)."""
+    parts, seen, cur = [], set(), exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        msg = str(cur).strip()
+        parts.append(f"{type(cur).__name__}: {msg}" if msg else type(cur).__name__)
+        cur = cur.__cause__ or (None if cur.__suppress_context__ else cur.__context__)
+    return " <- ".join(parts)
+
+
 def get_pce():
     pce = PolicyComputeEngine(
         url=os.environ["PCE_HOST"],
@@ -312,7 +323,7 @@ def collect_traffic(pce):
             flows.append(flow)
         return flows
     except Exception as e:
-        log.error("Failed to fetch traffic: %s", e)
+        log.error("Failed to fetch traffic: %s", describe_error(e))
         return []
 
 
