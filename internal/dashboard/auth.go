@@ -116,6 +116,11 @@ func (a *AuthMiddleware) Wrap(next http.Handler) http.Handler {
 				}
 				return
 			}
+			// Changing global settings (the PCE connection) takes a write key.
+			if strings.HasPrefix(r.URL.Path, "/settings") && !isReadMethod(r.Method) && key.Access != "write" {
+				http.Error(w, "Forbidden: changing settings needs a key with write access", http.StatusForbidden)
+				return
+			}
 		}
 
 		next.ServeHTTP(w, r)
@@ -387,6 +392,10 @@ func (a *AuthMiddleware) isAPIRequest(r *http.Request) bool {
 // hasDashboardAccess checks whether a key has dashboard-level access.
 func (a *AuthMiddleware) hasDashboardAccess(key *config.APIKeyConfig) bool {
 	return key.Dashboard
+}
+
+func isReadMethod(method string) bool {
+	return method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions
 }
 
 // methodAllowed checks if an HTTP method is permitted at the given access level.

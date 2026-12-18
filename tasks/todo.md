@@ -123,3 +123,12 @@ Verify-first results:
   collapses classical-weak into "no"); a probe rejected for its server name is retried once without one.
 - Not verified live: everything that needs a PCE. Label write safety is proven against a fake that replaces the label
   list like the PCE does, plus read-back verification at run time.
+
+## Dashboard Settings page: PCE connection (2026-12-18)
+- [x] `config.UpdatePCE` (yaml node edit: only the five pce values change, comments and other sections kept, 0600, atomic), `ParsePCEAddress`, `config.Path`
+- [x] `/settings` page + `POST /settings/pce` (save / test connection); nav link; secret never rendered or echoed
+- [x] Safeguards: stored secret reused only for the same host + key; same-origin check on the POST; write key required when sign-in is on
+- [x] Daemon: dashboard can request a reload; reload now updates the config in place (the dashboard kept the old PCE after `plugger reload` before — start/restart from the dashboard used stale credentials)
+- [x] Tests: config (4), dashboard settings (8); `go test ./...` green; e2e on a throwaway instance (own config + data dir, port 18811)
+- [x] docs/operations.md: "Changing the PCE or its API Key"
+- [ ] Release (tag) so the Homebrew binary gets it; portal changelog card at that tag

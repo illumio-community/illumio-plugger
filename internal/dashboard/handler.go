@@ -36,6 +36,9 @@ type Handler struct {
 	reports   *reports.Router
 	restarter Restarter
 	metrics   *MetricsCollector
+
+	configPath string // config file the settings page edits
+	reloader   func() // daemon reload: re-read the config, restart all plugins
 }
 
 // NewHandler creates a new dashboard handler.
@@ -101,6 +104,10 @@ func (h *Handler) Routes() *http.ServeMux {
 
 	// Config editing (per-plugin)
 	mux.HandleFunc("POST /api/plugins/{name}/config", h.handleSaveConfig)
+
+	// Global settings (PCE connection)
+	mux.HandleFunc("GET /settings", h.handleSettingsPage)
+	mux.HandleFunc("POST /settings/pce", h.handleSavePCE)
 
 	// Unified config page (all plugins)
 	mux.HandleFunc("GET /config", h.handleConfigAll)

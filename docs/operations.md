@@ -173,6 +173,25 @@ plugger:
   dataDir: /tmp/plugger    # or ~/.plugger
 ```
 
+## Changing the PCE or its API Key
+
+Every plugin gets its PCE connection (host, port, org ID, API key and secret) from Plugger. There are two ways to change it.
+
+**In the dashboard:** open **Settings**, enter the new values and press **Test connection**, then **Save and restart plugins**. Plugger writes the values to the config file, leaves every other setting in it alone, and restarts the running plugins so they pick up the change.
+
+- The stored API secret is never shown. Leave the field empty to keep it, which works only while the host and the API key stay the same. A new host or a new key needs its secret entered again.
+- With dashboard sign-in on, reading the page takes dashboard access and saving takes a key with `access: write`. With sign-in off, anyone who can reach the dashboard can change the PCE connection, so keep the dashboard on `localhost` or turn sign-in on.
+- **Test connection** makes one read-only API call with the values in the form and saves nothing.
+
+**In the config file:** edit the `pce:` block and reload.
+
+```bash
+$EDITOR ~/.plugger/config.yaml    # pce: host, port, orgId, apiKey, apiSecret
+plugger reload                    # re-reads the file, restarts every plugin
+```
+
+`plugger reload` needs a running `plugger run`. If Plugger is stopped, the next start uses the new values and restarts any container that still carries the old credentials.
+
 ## Authentication
 
 By default, authentication is disabled and all dashboard and API endpoints are open. When deploying plugger on a network where others can reach port 8800, enable API key authentication to control who can view data and who can make changes.

@@ -65,6 +65,9 @@ This is the production way to run plugger — suitable for systemd/launchd.`,
 				return fmt.Errorf("listing plugins: %w", err)
 			}
 
+			// Reload requests from the dashboard's settings page (same effect as SIGHUP).
+			reloadCh := make(chan struct{}, 1)
+
 			schedulers := make(map[string]scheduler.Scheduler)
 			eventSchedulers := make(map[string]*scheduler.EventScheduler)
 			checkers := make(map[string]*health.Checker)
@@ -156,6 +159,13 @@ This is the production way to run plugger — suitable for systemd/launchd.`,
 					handler.SetReportRouter(reportRouter)
 				}
 				handler.SetRestarter(schedulerRestarter{schedulers: schedulers})
+				handler.SetConfigPath(config.Path(cfgFile))
+				handler.SetReloader(func() {
+					select {
+					case reloadCh <- struct{}{}:
+					default: // a reload is already queued
+					}
+				})
 				handler.StartMetrics(ctx)
 				mux := handler.WrappedRoutes()
 				go func() {
@@ -189,11 +199,16 @@ This is the production way to run plugger — suitable for systemd/launchd.`,
 
 		waitLoop:
 			for {
-				sig := <-sigCh
+				var sig os.Signal
+				select {
+				case sig = <-sigCh:
+				case <-reloadCh:
+					sig = syscall.SIGHUP
+				}
 
 				if sig == syscall.SIGHUP {
 					// Reload: re-read config, restart all plugins
-					slog.Info("received SIGHUP — reloading config and restarting plugins")
+					slog.Info("reloading config and restarting plugins")
 					fmt.Println("\nReloading...")
 
 					newCfg, reloadErr := config.Load(cfgFile)
@@ -203,9 +218,9 @@ This is the production way to run plugger — suitable for systemd/launchd.`,
 						continue
 					}
 
-					// Update app config
-					app.Config = newCfg
-					deps.Config = newCfg
+					// Update the config in place: the schedulers and the dashboard hold
+					// this same pointer, and must all start containers with the new values.
+					*app.Config = *newCfg
 
 					// Restart all running plugins (they get new env vars from updated config)
 					slog.Info("restarting all plugins with new config...")

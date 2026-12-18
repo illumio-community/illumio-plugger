@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/illumio/plugger/internal/config"
 	"github.com/illumio/plugger/internal/dashboard"
 	"github.com/spf13/cobra"
 )
@@ -18,6 +19,7 @@ func newDashboardCmd() *cobra.Command {
 		Short: "Start the web dashboard for managing plugins",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			handler := dashboard.NewHandler(app.Store, app.Runtime, app.Config, app.Logger)
+			handler.SetConfigPath(config.Path(cfgFile))
 			mux := handler.WrappedRoutes()
 
 			certFile, keyFile := resolveTLSCerts(app.Config)
