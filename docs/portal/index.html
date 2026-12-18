@@ -4532,6 +4532,8 @@ See the [external repository](https://github.com/alexgoller/illumio-policy-gitop
 
 > **Status: Preview** — built and tested against an in-memory PCE and real quantum-sniffer output. Not yet validated against a live PCE. It writes workload labels: run it in dry run first, on a narrow scope.
 
+**Testers wanted.** If you have a PCE with real TLS, SSH or IKE listeners, [TESTERS.md](https://github.com/illumio-community/illumio-plugger/blob/main/pqc-scout/TESTERS.md) says what to try and what to report.
+
 PQC Scout works out the post-quantum crypto status of each workload and writes it to the PCE as a label in a custom dimension, \`pqc\`. The label makes the status usable wherever labels work: traffic queries ("everything \`pqc=classical-weak\` talking to the internet"), map grouping, and policy scopes. No Vulnerability Maps license is needed.
 
 It gets its data from [quantum-sniffer](https://github.com/illumio-community/quantum-sniffer) in two ways:

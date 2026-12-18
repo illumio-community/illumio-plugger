@@ -113,7 +113,8 @@ Verify-first results:
 - [x] Image built; e2e in a container with the real quantum-sniffer (probes + pcap replay as uid 1000); HTTP smoke
       (health, dashboard, upload ok / wrong type 400 / oversize 413); installed on the local daemon, proxy path works
 - [ ] Validate against a live PCE: label dimension create, workload label write, listening-port data (demo PCE was down)
-- [ ] Push (CI then builds ghcr.io/illumio-community/plugger-pqc-scout:0.1.0; the new package must be made public)
+- [x] Pushed 2026-12-18 (fa626eb); image ghcr.io/illumio-community/plugger-pqc-scout:0.1.0 is publicly pullable, live registry lists it
+- [x] Announcement + call-for-testers page published as a private artifact (Alex shares it)
 
 ### Review
 - Deviations from the handoff, all deliberate: daemon instead of cron (UI needs a running container); no rate-limit flag in
