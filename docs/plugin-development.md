@@ -191,6 +191,11 @@ start at once — wrap them in `app.retry(fn, attempts=3, delay=5, what="Traffic
 failed query masquerade as an empty result: track whether it succeeded and skip the dependent
 logic for that cycle (see `stale-workloads`).
 
+**Uploads:** a route that accepts a request body should set `app.max_body_bytes` before
+`app.run()`. A larger request gets a `413` before its body is read; without the cap the SDK
+buffers whatever the client announces. Treat the body as untrusted: check its type by content,
+store it under a sanitized name, never execute it (see `pqc-scout`).
+
 **External API hygiene:**
 - Credentials are `secret: true` env vars (reference the names, never the values).
 - Prefer the vendor's official SDK — it handles pagination and rate-limit/429 backoff. `meraki-sync`

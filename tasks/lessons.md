@@ -85,3 +85,8 @@
 - `timeout N docker run ...` does not stop the container (signal goes to the client); use `docker run -d`, sleep,
   `docker logs`, `docker rm -f`. Host venv installs of `illumio` hung twice; running pytest inside a plugin image
   with a streamed `tar | docker run -i` source tree works in seconds.
+
+## 2026-12-18 — zsh aborts a command chain on an empty glob
+`rm -rf "$dir"/*` on an empty directory fails with "no matches found" in zsh and the rest of the `&&`/`;` line
+never runs (the container test silently did not start). Remove and recreate the directory instead
+(`rm -rf "$dir"; mkdir -p "$dir"`), and never leave an unquoted glob in a multi-step shell line.

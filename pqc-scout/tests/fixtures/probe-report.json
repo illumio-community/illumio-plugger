@@ -1,0 +1,455 @@
+{
+  "metadata": {
+    "scan_info": {
+      "source_hostname": "36b93651a5a7",
+      "source_ip": "172.17.0.2",
+      "target": "list:targets.txt",
+      "ports_scanned": "default TLS ports",
+      "timeout_seconds": 5.0,
+      "command_line": "/usr/local/lib/python3.12/site-packages/quantum_sniffer/__main__.py --probe-list targets.txt --output-json probe-general.json --timeout 5 --workers 4 --policy general"
+    },
+    "timing": {
+      "start_time": "2026-12-18T07:29:59.432902",
+      "end_time": "2026-12-18T07:30:01.402458",
+      "duration_seconds": 1.97
+    }
+  },
+  "summary": {
+    "total_ports_scanned": 5,
+    "open_ports": 4,
+    "closed_ports": 1,
+    "filtered_ports": 0,
+    "timeout_ports": 0,
+    "error_ports": 0,
+    "pq_capable_ports": 3
+  },
+  "results": [
+    {
+      "target_ip": "104.20.23.154",
+      "target_port": 443,
+      "protocol": "tls",
+      "status": "open",
+      "tls_version": "TLS 1.3",
+      "cipher_suite": "TLS_AES_256_GCM_SHA384",
+      "key_exchange_group": "X25519MLKEM768",
+      "server_name": "example.com",
+      "post_quantum_secure": "Hybrid",
+      "supported_groups": [
+        "X25519MLKEM768",
+        "X25519Kyber768Draft00"
+      ],
+      "alpn_protocols": [],
+      "certificate_info": {
+        "key_type": "ecdsa",
+        "key_size": 256,
+        "curve": "p256",
+        "key_tag": "ecdsa-p256",
+        "signature_algorithm": "ecdsa-with-SHA256",
+        "subject_cn": "example.com",
+        "issuer_cn": "Cloudflare TLS Issuing ECC CA 3",
+        "issuer_o": "SSL Corporation",
+        "not_before": "2026-11-24T23:48:34Z",
+        "not_after": "2027-02-22T23:53:08Z",
+        "self_signed": false,
+        "fingerprint_sha256": "56986996436e5efd8e9355479c92c97ac3a5c1d25699783239674cb44d0c5220",
+        "san_dns": [
+          "example.com",
+          "*.example.com"
+        ],
+        "status": "classical",
+        "status_reason": "elliptic-curve keys are broken by Shor's algorithm",
+        "chain_length": 4,
+        "chain": [
+          {
+            "subject_cn": "Cloudflare TLS Issuing ECC CA 3",
+            "key_tag": "ecdsa-p256",
+            "signature_algorithm": "ecdsa-with-SHA384",
+            "status": "classical",
+            "key_type": "ecdsa",
+            "key_size": 256,
+            "curve": "p256",
+            "issuer_cn": "SSL.com TLS Transit ECC CA R2",
+            "not_before": "2025-05-29T19:49:45Z",
+            "not_after": "2035-05-27T19:49:44Z",
+            "self_signed": false,
+            "fingerprint_sha256": "f15f29abef73aa4dd9ab754baeae3685bdd3874b46b525071177628685718026"
+          },
+          {
+            "subject_cn": "SSL.com TLS Transit ECC CA R2",
+            "key_tag": "ecdsa-p384",
+            "signature_algorithm": "ecdsa-with-SHA384",
+            "status": "classical",
+            "key_type": "ecdsa",
+            "key_size": 384,
+            "curve": "p384",
+            "issuer_cn": "SSL.com TLS ECC Root CA 2022",
+            "not_before": "2022-10-21T17:02:23Z",
+            "not_after": "2037-10-17T17:02:22Z",
+            "self_signed": false,
+            "fingerprint_sha256": "5d1bc399274e649e1c72697de91a54ad725088c5221cb61e17ee9c290bc42a92"
+          },
+          {
+            "subject_cn": "SSL.com TLS ECC Root CA 2022",
+            "key_tag": "ecdsa-p384",
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "status": "classical",
+            "key_type": "ecdsa",
+            "key_size": 384,
+            "curve": "p384",
+            "issuer_cn": "AAA Certificate Services",
+            "not_before": "2025-08-01T00:00:00Z",
+            "not_after": "2028-12-31T23:59:59Z",
+            "self_signed": false,
+            "fingerprint_sha256": "ba06d3d3e348fce7478cc84b422d0e638e9e221ef1a0b53adc14cc70e04b8ab8"
+          }
+        ],
+        "chain_status": "classical",
+        "subject": "CN=example.com",
+        "issuer": "CN=Cloudflare TLS Issuing ECC CA 3"
+      },
+      "http_server": "cloudflare",
+      "chain_source": "raw TLS 1.2 handshake",
+      "pq_groups_supported": [
+        "X25519MLKEM768",
+        "X25519Kyber768Draft00"
+      ],
+      "server_preferred_group": "X25519MLKEM768",
+      "pq_probe": "supported",
+      "tls13": true,
+      "kex_group": "X25519MLKEM768",
+      "kex_group_source": "HelloRetryRequest probe",
+      "kex_type": "tls13",
+      "forward_secret": true,
+      "kex_status": "hybrid",
+      "auth_status": "classical",
+      "quantum_priority": "medium",
+      "quantum_priority_reason": "PQ/hybrid key exchange, but classical authentication key",
+      "probe_sni": "example.com",
+      "policy": {
+        "policy": "general",
+        "status": "non-compliant",
+        "issues": [
+          "certificate ecdsa-p256: classical key (forgeable by a quantum computer)",
+          "CA ecdsa-p256: classical key (forgeable by a quantum computer)",
+          "CA ecdsa-p384: classical key (forgeable by a quantum computer)"
+        ],
+        "actions": [
+          "Certificate: plan migration to ML-DSA (e.g. ML-DSA-65) or composite certificates",
+          "CA chain: plan an ML-DSA (or composite) CA hierarchy"
+        ],
+        "deadline": ""
+      },
+      "probe_duration_ms": 732.39,
+      "timestamp": "2026-12-18T07:29:59.448865"
+    },
+    {
+      "target_ip": "104.16.132.229",
+      "target_port": 443,
+      "protocol": "tls",
+      "status": "open",
+      "tls_version": "TLS 1.3",
+      "cipher_suite": "TLS_AES_256_GCM_SHA384",
+      "key_exchange_group": "X25519MLKEM768",
+      "server_name": "cloudflare.com",
+      "post_quantum_secure": "Hybrid",
+      "supported_groups": [
+        "X25519MLKEM768",
+        "X25519Kyber768Draft00"
+      ],
+      "alpn_protocols": [],
+      "certificate_info": {
+        "key_type": "ecdsa",
+        "key_size": 256,
+        "curve": "p256",
+        "key_tag": "ecdsa-p256",
+        "signature_algorithm": "ecdsa-with-SHA256",
+        "subject_cn": "cloudflare.com",
+        "issuer_cn": "WE1",
+        "issuer_o": "Google Trust Services",
+        "not_before": "2026-11-03T22:47:56Z",
+        "not_after": "2027-02-01T23:47:08Z",
+        "self_signed": false,
+        "fingerprint_sha256": "8c52547fd86249987285f55d10a781c685d41dae1255f689c7530edcd89472d9",
+        "san_dns": [
+          "cloudflare.com",
+          "ns.cloudflare.com",
+          "*.ns.cloudflare.com",
+          "*.secondary.cloudflare.com",
+          "secondary.cloudflare.com"
+        ],
+        "status": "classical",
+        "status_reason": "elliptic-curve keys are broken by Shor's algorithm",
+        "chain_length": 3,
+        "chain": [
+          {
+            "subject_cn": "WE1",
+            "key_tag": "ecdsa-p256",
+            "signature_algorithm": "ecdsa-with-SHA384",
+            "status": "classical",
+            "key_type": "ecdsa",
+            "key_size": 256,
+            "curve": "p256",
+            "issuer_cn": "GTS Root R4",
+            "not_before": "2023-12-13T09:00:00Z",
+            "not_after": "2029-02-20T14:00:00Z",
+            "self_signed": false,
+            "fingerprint_sha256": "1dfc1605fbad358d8bc844f76d15203fac9ca5c1a79fd4857ffaf2864fbebf96"
+          },
+          {
+            "subject_cn": "GTS Root R4",
+            "key_tag": "ecdsa-p384",
+            "signature_algorithm": "sha256WithRSAEncryption",
+            "status": "classical",
+            "key_type": "ecdsa",
+            "key_size": 384,
+            "curve": "p384",
+            "issuer_cn": "GlobalSign Root CA",
+            "not_before": "2023-11-15T03:43:21Z",
+            "not_after": "2028-01-28T00:00:42Z",
+            "self_signed": false,
+            "fingerprint_sha256": "76b27b80a58027dc3cf1da68dac17010ed93997d0b603e2fadbe85012493b5a7"
+          }
+        ],
+        "chain_status": "classical",
+        "subject": "CN=cloudflare.com",
+        "issuer": "CN=WE1"
+      },
+      "http_server": "cloudflare",
+      "chain_source": "raw TLS 1.2 handshake",
+      "pq_groups_supported": [
+        "X25519MLKEM768",
+        "X25519Kyber768Draft00"
+      ],
+      "server_preferred_group": "X25519MLKEM768",
+      "pq_probe": "supported",
+      "tls13": true,
+      "kex_group": "X25519MLKEM768",
+      "kex_group_source": "HelloRetryRequest probe",
+      "kex_type": "tls13",
+      "forward_secret": true,
+      "kex_status": "hybrid",
+      "auth_status": "classical",
+      "quantum_priority": "medium",
+      "quantum_priority_reason": "PQ/hybrid key exchange, but classical authentication key",
+      "probe_sni": "cloudflare.com",
+      "policy": {
+        "policy": "general",
+        "status": "non-compliant",
+        "issues": [
+          "certificate ecdsa-p256: classical key (forgeable by a quantum computer)",
+          "CA ecdsa-p256: classical key (forgeable by a quantum computer)",
+          "CA ecdsa-p384: classical key (forgeable by a quantum computer)"
+        ],
+        "actions": [
+          "Certificate: plan migration to ML-DSA (e.g. ML-DSA-65) or composite certificates",
+          "CA chain: plan an ML-DSA (or composite) CA hierarchy"
+        ],
+        "deadline": ""
+      },
+      "probe_duration_ms": 733.85,
+      "timestamp": "2026-12-18T07:29:59.448059"
+    },
+    {
+      "target_ip": "127.0.0.1",
+      "target_port": 9,
+      "protocol": "tls",
+      "status": "closed",
+      "error_message": "Connection refused",
+      "probe_duration_ms": 4.73,
+      "timestamp": "2026-12-18T07:30:00.181600"
+    },
+    {
+      "target_ip": "20.208.89.80",
+      "target_port": 443,
+      "protocol": "tls",
+      "status": "open",
+      "tls_version": "TLS 1.3",
+      "cipher_suite": "TLS_AES_128_GCM_SHA256",
+      "key_exchange_group": "x25519",
+      "server_name": "github.com",
+      "post_quantum_secure": "No",
+      "supported_groups": [],
+      "alpn_protocols": [],
+      "certificate_info": {
+        "key_type": "ecdsa",
+        "key_size": 256,
+        "curve": "p256",
+        "key_tag": "ecdsa-p256",
+        "signature_algorithm": "ecdsa-with-SHA256",
+        "subject_cn": "github.com",
+        "issuer_cn": "Sectigo Public Server Authentication CA DV E36",
+        "issuer_o": "Sectigo Limited",
+        "not_before": "2026-10-30T00:00:00Z",
+        "not_after": "2027-01-27T23:59:59Z",
+        "self_signed": false,
+        "fingerprint_sha256": "7dc4d85cf1e310971225bc9a9257679043a243d70a3cc2a91cc5d389892c2776",
+        "san_dns": [
+          "github.com",
+          "www.github.com"
+        ],
+        "status": "classical",
+        "status_reason": "elliptic-curve keys are broken by Shor's algorithm",
+        "chain_length": 3,
+        "chain": [
+          {
+            "subject_cn": "Sectigo Public Server Authentication CA DV E36",
+            "key_tag": "ecdsa-p256",
+            "signature_algorithm": "ecdsa-with-SHA384",
+            "status": "classical",
+            "key_type": "ecdsa",
+            "key_size": 256,
+            "curve": "p256",
+            "issuer_cn": "Sectigo Public Server Authentication Root E46",
+            "not_before": "2021-03-22T00:00:00Z",
+            "not_after": "2036-03-21T23:59:59Z",
+            "self_signed": false,
+            "fingerprint_sha256": "873f0ba80e3ac222656dfd04158cc15c2927d42d5d05f01dee4a47eb43a916df"
+          },
+          {
+            "subject_cn": "Sectigo Public Server Authentication Root E46",
+            "key_tag": "ecdsa-p384",
+            "signature_algorithm": "ecdsa-with-SHA384",
+            "status": "classical",
+            "key_type": "ecdsa",
+            "key_size": 384,
+            "curve": "p384",
+            "issuer_cn": "USERTrust ECC Certification Authority",
+            "not_before": "2021-03-22T00:00:00Z",
+            "not_after": "2038-01-18T23:59:59Z",
+            "self_signed": false,
+            "fingerprint_sha256": "ea6b89ed6907a209ff9188676fb164e7aced894b8996dfbe5ce5bbcc22de4ddd"
+          }
+        ],
+        "chain_status": "classical",
+        "subject": "CN=github.com",
+        "issuer": "CN=Sectigo Public Server Authentication CA DV E36"
+      },
+      "http_server": "github.com",
+      "chain_source": "raw TLS 1.2 handshake",
+      "server_preferred_group": "x25519",
+      "pq_probe": "not supported",
+      "tls13": true,
+      "kex_group": "x25519",
+      "kex_group_source": "HelloRetryRequest probe",
+      "kex_type": "tls13",
+      "forward_secret": true,
+      "kex_status": "classical",
+      "auth_status": "classical",
+      "quantum_priority": "high",
+      "quantum_priority_reason": "classical key exchange: harvest-now-decrypt-later exposure; authentication also classical",
+      "probe_sni": "github.com",
+      "policy": {
+        "policy": "general",
+        "status": "non-compliant",
+        "issues": [
+          "x25519: classical key exchange",
+          "certificate ecdsa-p256: classical key (forgeable by a quantum computer)",
+          "CA ecdsa-p256: classical key (forgeable by a quantum computer)",
+          "CA ecdsa-p384: classical key (forgeable by a quantum computer)"
+        ],
+        "actions": [
+          "Key exchange: enable hybrid key exchange (X25519MLKEM768) on the server",
+          "Certificate: plan migration to ML-DSA (e.g. ML-DSA-65) or composite certificates",
+          "CA chain: plan an ML-DSA (or composite) CA hierarchy"
+        ],
+        "deadline": ""
+      },
+      "probe_duration_ms": 848.04,
+      "timestamp": "2026-12-18T07:29:59.449115"
+    },
+    {
+      "target_ip": "20.208.89.80",
+      "target_port": 22,
+      "protocol": "ssh",
+      "status": "open",
+      "tls_version": null,
+      "cipher_suite": null,
+      "key_exchange_group": null,
+      "server_name": null,
+      "post_quantum_secure": "Hybrid",
+      "supported_groups": [],
+      "alpn_protocols": [],
+      "ssh_banner": "SSH-2.0-464115d6",
+      "ssh_kex_algorithms": [
+        "mlkem768x25519-sha256",
+        "sntrup761x25519-sha512",
+        "sntrup761x25519-sha512@openssh.com",
+        "ecdh-sha2-nistp521",
+        "ecdh-sha2-nistp384",
+        "curve25519-sha256",
+        "curve25519-sha256@libssh.org",
+        "ecdh-sha2-nistp256",
+        "diffie-hellman-group-exchange-sha256",
+        "kex-strict-s-v00@openssh.com"
+      ],
+      "ssh_host_key_algorithms": [
+        "rsa-sha2-512",
+        "rsa-sha2-256",
+        "ssh-ed25519",
+        "ecdsa-sha2-nistp256",
+        "ssh-rsa"
+      ],
+      "ssh_encryption_algorithms": [
+        "chacha20-poly1305@openssh.com",
+        "aes256-gcm@openssh.com",
+        "aes128-gcm@openssh.com",
+        "aes256-ctr",
+        "aes192-ctr",
+        "aes128-ctr"
+      ],
+      "ssh_kex_pq_supported": [
+        "mlkem768x25519-sha256",
+        "sntrup761x25519-sha512",
+        "sntrup761x25519-sha512@openssh.com"
+      ],
+      "ssh_host_keys": [
+        {
+          "ssh_host_key_algorithm": "ssh-ed25519",
+          "key_type": "ed25519",
+          "key_size": 256,
+          "key_tag": "ed25519",
+          "fingerprint": "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU",
+          "status": "classical"
+        },
+        {
+          "ssh_host_key_algorithm": "ecdsa-sha2-nistp256",
+          "key_type": "ecdsa",
+          "key_size": 256,
+          "curve": "p256",
+          "key_tag": "ecdsa-p256",
+          "fingerprint": "SHA256:p2QAMXNIC1TJYWeIOttrVc98/R1BUFWu3/LiyKgUfQM",
+          "status": "classical"
+        },
+        {
+          "ssh_host_key_algorithm": "ssh-rsa",
+          "key_type": "rsa",
+          "key_size": 3072,
+          "key_tag": "rsa-3072",
+          "fingerprint": "SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s",
+          "status": "classical"
+        }
+      ],
+      "ssh_host_key_tag": "ed25519",
+      "ssh_host_key_fingerprint": "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU",
+      "kex_status": "hybrid",
+      "auth_status": "classical",
+      "quantum_priority": "medium",
+      "quantum_priority_reason": "PQ/hybrid key exchange, but classical authentication key",
+      "policy": {
+        "policy": "general",
+        "status": "non-compliant",
+        "issues": [
+          "host key ed25519: classical key (forgeable by a quantum computer)",
+          "host key ecdsa-p256: classical key (forgeable by a quantum computer)",
+          "host key rsa-3072: classical key (forgeable by a quantum computer)"
+        ],
+        "actions": [
+          "Host key: move to an ML-DSA host key once your SSH implementation supports one"
+        ],
+        "deadline": ""
+      },
+      "probe_duration_ms": 1952.83,
+      "timestamp": "2026-12-18T07:29:59.448574"
+    }
+  ]
+}

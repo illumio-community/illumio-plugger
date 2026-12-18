@@ -26,6 +26,9 @@ SDK raises IllumioApiException with an empty message; the real error is on
 __cause__). app.retry(fn, attempts=3, delay=5, what="traffic query") retries a
 transient PCE call with backoff and logs each failure that way.
 
+Uploads: set app.max_body_bytes to cap request bodies; a larger request gets a
+413 before its body is read.
+
 Env vars injected by plugger:
     PCE_HOST, PCE_PORT, PCE_ORG_ID, PCE_API_KEY, PCE_API_SECRET
     PLUGGER_PLUGIN_NAME, PLUGGER_URL, PLUGGER_WEBHOOK_TOKEN
@@ -255,6 +258,7 @@ class Plugin:
         self._routes = {}
         self._dashboard_fn = None
         self._poll_event = threading.Event()
+        self.max_body_bytes = None  # set to cap request bodies (413 above it); None = no cap
         self._started_monotonic = time.monotonic()
         self._started_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         self._setup_logging()
@@ -556,6 +560,12 @@ class Plugin:
 
                 body = b""
                 content_length = int(self.headers.get("Content-Length", 0))
+                limit = plugin.max_body_bytes
+                if limit is not None and content_length > limit:
+                    # Refuse before reading: the body would otherwise be buffered whole.
+                    self.close_connection = True
+                    self._send_json(413, {"error": "Request body too large", "max_bytes": limit})
+                    return
                 if content_length > 0:
                     body = self.rfile.read(content_length)
 

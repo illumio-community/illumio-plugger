@@ -206,6 +206,27 @@
       "access": "readonly"
     },
     {
+      "name": "pqc-scout",
+      "version": "0.1.0",
+      "image": "ghcr.io/illumio-community/plugger-pqc-scout:0.1.0",
+      "description": "Post-quantum crypto status per workload — probes TLS, SSH and IKE listeners with quantum-sniffer or ingests its captures, and writes the result to a custom pqc label dimension (dry run by default)",
+      "mode": "daemon",
+      "has_ui": true,
+      "language": "python",
+      "tags": [
+        "pqc",
+        "post-quantum",
+        "crypto",
+        "labels",
+        "quantum-sniffer",
+        "visibility"
+      ],
+      "author": "Illumio",
+      "homepage": "https://github.com/illumio-community/illumio-plugger/tree/main/pqc-scout",
+      "maturity": "preview",
+      "access": "readwrite"
+    },
+    {
       "name": "rule-scheduler",
       "version": "0.1.1",
       "image": "ghcr.io/illumio-community/plugger-rule-scheduler:0.1.1",

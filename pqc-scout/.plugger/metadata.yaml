@@ -1,0 +1,101 @@
+plugger: v1
+
+ports:
+  - port: 8080
+    protocol: tcp
+    name: dashboard
+    description: PQC Scout dashboard and upload API
+    type: ui
+    path: /
+
+config:
+  - name: DRY_RUN
+    description: Show the planned label changes and write nothing to the PCE. Set to false for the first real write
+    required: false
+    type: bool
+    default: "true"
+  - name: MODE
+    description: Data sources a run uses — probe (active probing of in-scope workloads), ingest (uploaded quantum-sniffer files), or both
+    required: false
+    type: string
+    default: "probe,ingest"
+    example: "probe,ingest"
+  - name: LABEL_KEY
+    description: Key of the custom label dimension that receives the status (created if missing; never role, app, env or loc)
+    required: false
+    type: string
+    default: "pqc"
+  - name: SCOPE_LABELS
+    description: Workloads the plugin may probe and label, as key=value pairs (AND across keys, OR within a key); * means every workload. Empty = nothing is probed or labelled
+    required: false
+    type: string
+    default: ""
+    example: "env=prod,app=payments"
+  - name: PROBE_PORTS
+    description: Allowlist of ports to probe. A port is probed only where the workload reports it as listening
+    required: false
+    type: string
+    default: "22,443,500,4500,8443"
+  - name: PROBE_RATE
+    description: Maximum probe targets per second
+    required: false
+    type: int
+    default: "10"
+  - name: PROBE_TIMEOUT
+    description: Connection timeout per probe in seconds
+    required: false
+    type: int
+    default: "5"
+  - name: PROBE_WITHOUT_PORT_DATA
+    description: Also probe the allowlist on in-scope workloads that report no listening ports (unmanaged workloads have none)
+    required: false
+    type: bool
+    default: "false"
+  - name: STABLE_RUNS
+    description: Consecutive agreeing runs before an existing label value is changed (a first label is set at once)
+    required: false
+    type: int
+    default: "2"
+  - name: MAX_LABEL_CHANGES
+    description: Abort the write if a run would change more workloads than this
+    required: false
+    type: int
+    default: "200"
+  - name: POLICY
+    description: quantum-sniffer policy for probing — general, cnsa2, or none (none sends the fewest handshakes)
+    required: false
+    type: string
+    default: "general"
+  - name: POLL_INTERVAL
+    description: Seconds between runs (default one week). Probing sends traffic to workloads, so keep this long
+    required: false
+    type: int
+    default: "604800"
+  - name: FINDING_TTL_DAYS
+    description: A finding for a service that is no longer observed stops counting after this many days
+    required: false
+    type: int
+    default: "30"
+  - name: MAX_UPLOAD_MB
+    description: Size limit for one uploaded capture or pcap file
+    required: false
+    type: int
+    default: "50"
+  - name: PCE_TLS_SKIP_VERIFY
+    description: Skip TLS certificate verification for the PCE connection
+    required: false
+    type: bool
+    default: "true"
+
+volumes:
+  - path: /data
+    description: Findings per workload, stability counters, uploaded files and the label write log
+    required: true
+
+info:
+  title: PQC Scout
+  version: "0.1.0"
+  description: "Post-quantum crypto status per workload — probes TLS, SSH and IKE listeners with quantum-sniffer (or ingests its captures) and writes the result to a custom pqc label dimension, dry run by default"
+  author: Illumio
+  license: Apache-2.0
+  homepage: https://github.com/illumio-community/illumio-plugger/tree/main/pqc-scout

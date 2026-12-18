@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PQC Scout</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="/brand/style.css" onerror="this.remove()">
+<script>
+tailwind.config = { darkMode: 'class', theme: { extend: { colors: { dark: { 900: '#11111b', 800: '#1e1e2e', 700: '#313244' } } } } };
+</script>
+<style>
+.chip { display:inline-block; padding:1px 8px; border-radius:9999px; font-size:11px; font-weight:600; border:1px solid transparent; white-space:nowrap; }
+.s-classical-weak { background:rgba(243,139,168,.15); color:#f38ba8; border-color:rgba(243,139,168,.3); }
+.s-classical { background:rgba(250,179,135,.15); color:#fab387; border-color:rgba(250,179,135,.3); }
+.s-hybrid { background:rgba(137,180,250,.15); color:#89b4fa; border-color:rgba(137,180,250,.3); }
+.s-pq { background:rgba(166,227,161,.15); color:#a6e3a1; border-color:rgba(166,227,161,.3); }
+.s-unknown, .s-none { background:rgba(147,153,178,.15); color:#9399b2; border-color:rgba(147,153,178,.3); }
+html:not(.dark) .s-classical-weak { color:#b91c1c; } html:not(.dark) .s-classical { color:#c2410c; }
+html:not(.dark) .s-hybrid { color:#1d4ed8; } html:not(.dark) .s-pq { color:#15803d; }
+html:not(.dark) .s-unknown, html:not(.dark) .s-none { color:#4b5563; }
+.btn { font-size:12px; padding:5px 14px; border-radius:8px; border:1px solid #45475a; color:#cdd6f4; cursor:pointer; background:#313244; }
+.btn:hover { background:#45475a; } .btn:disabled { opacity:.5; cursor:default; }
+.btn.primary { background:#2563eb; border-color:#2563eb; color:#fff; }
+html:not(.dark) .btn { background:#f3f4f6; border-color:#d1d5db; color:#1f2937; }
+html:not(.dark) .btn.primary { background:#2563eb; color:#fff; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+td, th { padding:6px 10px; text-align:left; vertical-align:top; }
+th { font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:#9399b2; font-weight:600; }
+tbody tr { border-top:1px solid rgba(69,71,90,.6); }
+.note { border-radius:12px; padding:10px 16px; font-size:13px; margin-bottom:10px; border:1px solid; }
+.note.err { background:rgba(243,139,168,.1); border-color:rgba(243,139,168,.4); color:#f38ba8; }
+.note.warn { background:rgba(249,226,175,.1); border-color:rgba(249,226,175,.4); color:#f9e2af; }
+.note.info { background:rgba(137,180,250,.1); border-color:rgba(137,180,250,.4); color:#89b4fa; }
+html:not(.dark) .note.err { color:#b91c1c; } html:not(.dark) .note.warn { color:#a16207; } html:not(.dark) .note.info { color:#1d4ed8; }
+</style>
+</head>
+<body class="bg-dark-900 text-gray-200 min-h-screen">
+<div class="max-w-7xl mx-auto px-4 py-6">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+    <div>
+      <h1 class="text-2xl font-bold text-white">PQC Scout <span id="mode-badge" class="chip align-middle ml-2"></span></h1>
+      <p class="text-sm text-gray-400" id="subtitle">Loading…</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <button class="btn primary" id="btn-run">Run now</button>
+    </div>
+  </div>
+
+  <div id="notes"></div>
+
+  <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6" id="cards"></div>
+
+  <section class="bg-dark-800 rounded-xl border border-gray-700 p-5 mb-6">
+    <h2 class="text-lg font-semibold text-white mb-1">Label changes</h2>
+    <p class="text-sm text-gray-400 mb-3" id="diff-lead"></p>
+    <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr>
+      <th>Workload</th><th>Label now</th><th>Observed</th><th>State</th><th>Based on</th>
+    </tr></thead><tbody id="diff-body"></tbody></table></div>
+  </section>
+
+  <section class="bg-dark-800 rounded-xl border border-gray-700 p-5 mb-6">
+    <h2 class="text-lg font-semibold text-white mb-1">Workloads</h2>
+    <p class="text-sm text-gray-400 mb-3" id="wl-lead"></p>
+    <input id="wl-filter" placeholder="Filter by hostname or status" class="w-full md:w-80 mb-3 px-3 py-1.5 bg-dark-700 border border-gray-600 rounded text-sm">
+    <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr>
+      <th>Workload</th><th>Label now</th><th>Observed</th><th>Port</th><th>Protocol</th><th>Key exchange</th><th>Authentication</th><th>Detail</th><th>Source</th><th>Seen</th>
+    </tr></thead><tbody id="wl-body"></tbody></table></div>
+  </section>
+
+  <div class="grid md:grid-cols-2 gap-6 mb-6">
+    <section class="bg-dark-800 rounded-xl border border-gray-700 p-5">
+      <h2 class="text-lg font-semibold text-white mb-1">Upload a capture</h2>
+      <p class="text-sm text-gray-400 mb-3">A quantum-sniffer capture log (.jsonl), probe report (.json) or a pcap from a SPAN port, tap or sniffer host. Files are read on the next run.</p>
+      <div class="flex flex-wrap items-center gap-2 mb-3">
+        <input type="file" id="file" class="text-sm">
+        <button class="btn" id="btn-upload">Upload</button>
+        <button class="btn" id="btn-ingest">Process uploads now</button>
+      </div>
+      <p class="text-sm mb-2" id="upload-msg"></p>
+      <table class="w-full text-sm"><tbody id="pending-body"></tbody></table>
+    </section>
+    <section class="bg-dark-800 rounded-xl border border-gray-700 p-5">
+      <h2 class="text-lg font-semibold text-white mb-1">Last run</h2>
+      <table class="w-full text-sm"><tbody id="run-body"></tbody></table>
+    </section>
+  </div>
+
+  <section class="bg-dark-800 rounded-xl border border-gray-700 p-5 mb-6">
+    <h2 class="text-lg font-semibold text-white mb-1">Unmatched findings</h2>
+    <p class="text-sm text-gray-400 mb-3">Findings from uploads that belong to no workload, or to one outside SCOPE_LABELS. They are never labelled.</p>
+    <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr>
+      <th>Address</th><th>Port</th><th>Protocol</th><th>Key exchange</th><th>Names</th><th>Why</th><th>File</th>
+    </tr></thead><tbody id="unmatched-body"></tbody></table></div>
+  </section>
+
+  <section class="bg-dark-800 rounded-xl border border-gray-700 p-5 mb-6">
+    <h2 class="text-lg font-semibold text-white mb-1">Clients seen in captures</h2>
+    <p class="text-sm text-gray-400 mb-3">What clients offered in their handshakes. Shown for information; the label describes the listener side only.</p>
+    <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr>
+      <th>Client</th><th>Workload</th><th>Protocol</th><th>Offers PQ</th><th>Handshakes</th><th>To</th>
+    </tr></thead><tbody id="clients-body"></tbody></table></div>
+  </section>
+
+  <section class="bg-dark-800 rounded-xl border border-gray-700 p-5 mb-6">
+    <div class="flex items-center justify-between mb-3">
+      <div>
+        <h2 class="text-lg font-semibold text-white">Write log</h2>
+        <p class="text-sm text-gray-400">Every label written, with the previous value. The download is what a rollback needs.</p>
+      </div>
+      <button class="btn" id="btn-log">Download</button>
+    </div>
+    <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr>
+      <th>When</th><th>Workload</th><th>Before</th><th>After</th><th>Findings</th>
+    </tr></thead><tbody id="log-body"></tbody></table></div>
+  </section>
+
+  <footer class="text-xs text-gray-500">Up <span data-plugger-uptime></span></footer>
+</div>
+
+<script>
+// Every value from the PCE, a probe or an upload is placed with textContent, never as HTML.
+var STATUSES = ['classical-weak', 'classical', 'hybrid', 'pq', 'unknown'];
+var MEANING = {
+  'classical-weak': 'weak classical key exchange',
+  'classical': 'classical key exchange',
+  'hybrid': 'hybrid key exchange',
+  'pq': 'post-quantum key exchange',
+  'unknown': 'could not be determined'
+};
+var view = null;
+
+function $(id) { return document.getElementById(id); }
+function el(tag, cls, text) {
+  var n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined && text !== null) n.textContent = String(text);
+  return n;
+}
+function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+function chip(status) {
+  var known = STATUSES.indexOf(status) >= 0;
+  return el('span', 'chip s-' + (known ? status : 'none'), status || 'none');
+}
+function td(content, cls) {
+  var c = el('td', cls);
+  if (content instanceof Node) c.appendChild(content); else c.textContent = content === null || content === undefined ? '' : String(content);
+  return c;
+}
+function workloadLink(row) {
+  if (typeof row.url === 'string' && row.url.indexOf('https://') === 0) {
+    var a = el('a', 'text-blue-400 hover:underline', row.hostname);
+    a.href = row.url; a.target = '_blank'; a.rel = 'noopener';
+    return a;
+  }
+  return el('span', '', row.hostname);
+}
+function emptyRow(body, cols, text) {
+  var tr = el('tr'); var c = td(text, 'text-gray-500'); c.colSpan = cols; tr.appendChild(c); body.appendChild(tr);
+}
+function note(kind, text) { $('notes').appendChild(el('div', 'note ' + kind, text)); }
+
+function renderHeader() {
+  var cfg = view.config, run = view.run;
+  var badge = $('mode-badge');
+  badge.textContent = cfg.dry_run ? 'dry run' : 'writing labels';
+  badge.className = 'chip align-middle ml-2 ' + (cfg.dry_run ? 's-hybrid' : 's-classical');
+  var parts = ['Label dimension "' + cfg.label_key + '"', view.scope.in_scope + ' of ' + view.scope.total + ' workloads in scope'];
+  if (run && run.started) parts.push('last run ' + run.started);
+  if (view.running) parts.push('running…');
+  $('subtitle').textContent = parts.join(' · ');
+  $('btn-run').disabled = !!view.running;
+  $('btn-ingest').disabled = !!view.running || !(view.pending_uploads || []).length;
+
+  clear($('notes'));
+  if (!cfg.scope) note('info', 'SCOPE_LABELS is empty: nothing is probed and nothing is labelled. Set it to the workloads this plugin may touch, for example env=prod,app=payments.');
+  if (cfg.dry_run) note('info', 'Dry run: the label changes below are planned only. Set DRY_RUN to false to write them.');
+  if (run) {
+    (run.errors || []).forEach(function (e) { note('err', e); });
+    (run.warnings || []).slice(0, 8).forEach(function (w) { note('warn', w); });
+    if (run.probe && run.probe.note && cfg.scope) note('info', run.probe.note);
+  }
+}
+
+function renderCards() {
+  var box = $('cards'); clear(box);
+  var c = view.counts || { observed: {}, labels: {} };
+  STATUSES.forEach(function (s) {
+    var card = el('div', 'bg-dark-800 rounded-xl border border-gray-700 p-4');
+    card.appendChild(chip(s));
+    card.appendChild(el('div', 'text-3xl font-bold text-white mt-2', (c.observed || {})[s] || 0));
+    card.appendChild(el('div', 'text-xs text-gray-400', MEANING[s]));
+    card.appendChild(el('div', 'text-xs text-gray-500 mt-1', 'labelled now: ' + ((c.labels || {})[s] || 0)));
+    box.appendChild(card);
+  });
+}
+
+function basedOn(services) {
+  return (services || []).map(function (s) { return s.port + '/' + s.protocol + ' ' + s.kex_status; }).join(', ');
+}
+
+function renderDiff() {
+  var body = $('diff-body'); clear(body);
+  var diff = view.diff || [];
+  var ready = diff.filter(function (d) { return d.action !== 'pending'; }).length;
+  $('diff-lead').textContent = diff.length
+    ? ready + ' change(s) ' + (view.config.dry_run ? 'planned' : 'in the last run') + ', ' + (diff.length - ready) + ' waiting for another agreeing run (STABLE_RUNS=' + view.config.stable_runs + ').'
+    : 'No label needs to change.';
+  if (!diff.length) { emptyRow(body, 5, 'Nothing to change.'); return; }
+  diff.forEach(function (d) {
+    var tr = el('tr');
+    tr.appendChild(td(workloadLink(d)));
+    tr.appendChild(td(chip(d.written ? d.previous : d.current)));
+    tr.appendChild(td(chip(d.observed)));
+    var state = d.written ? 'written' : d.action === 'pending' ? 'waiting (' + d.streak + ' of ' + d.stable_runs + ' runs)' : d.action === 'set' ? 'first label' + (view.config.dry_run ? ' (planned)' : '') : 'change' + (view.config.dry_run ? ' (planned)' : '');
+    tr.appendChild(td(state));
+    tr.appendChild(td(basedOn(d.services), 'text-gray-400'));
+    body.appendChild(tr);
+  });
+}
+
+function renderWorkloads() {
+  var body = $('wl-body'); clear(body);
+  var q = $('wl-filter').value.trim().toLowerCase();
+  var rows = (view.workloads || []).filter(function (w) {
+    return !q || String(w.hostname).toLowerCase().indexOf(q) >= 0 || String(w.observed).indexOf(q) >= 0 || String(w.current).indexOf(q) >= 0;
+  });
+  $('wl-lead').textContent = (view.workloads_total || 0) + ' in-scope workload(s) with findings. The workload gets the worst key exchange across its services.';
+  if (!rows.length) { emptyRow(body, 10, 'No findings yet.'); return; }
+  rows.slice(0, 300).forEach(function (w) {
+    (w.services.length ? w.services : [null]).forEach(function (s, i) {
+      var tr = el('tr');
+      if (i === 0) {
+        var c1 = td(workloadLink(w)); c1.rowSpan = w.services.length || 1; tr.appendChild(c1);
+        var c2 = td(chip(w.current)); c2.rowSpan = w.services.length || 1; tr.appendChild(c2);
+        var c3 = td(chip(w.observed)); c3.rowSpan = w.services.length || 1; tr.appendChild(c3);
+      }
+      if (s) {
+        tr.appendChild(td(s.port + '/' + s.transport, 'mono'));
+        tr.appendChild(td(s.protocol));
+        tr.appendChild(td(chip(s.kex_status)));
+        tr.appendChild(td(chip(s.auth_status)));
+        var detail = td(s.detail, 'text-gray-400'); detail.title = s.reason || ''; tr.appendChild(detail);
+        tr.appendChild(td(s.source));
+        tr.appendChild(td(s.observed_at, 'text-gray-400'));
+      }
+      body.appendChild(tr);
+    });
+  });
+  if (rows.length > 300) emptyRow(body, 10, (rows.length - 300) + ' more: narrow the filter.');
+}
+
+function renderUploads() {
+  var body = $('pending-body'); clear(body);
+  (view.pending_uploads || []).forEach(function (p) {
+    var tr = el('tr'); tr.appendChild(td(p.name, 'mono')); tr.appendChild(td(Math.ceil(p.size / 1024) + ' KB', 'text-gray-400')); tr.appendChild(td('waiting for the next run', 'text-gray-400'));
+    body.appendChild(tr);
+  });
+}
+
+function renderRun() {
+  var body = $('run-body'); clear(body);
+  var run = view.run;
+  if (!run) { emptyRow(body, 2, 'No run yet.'); return; }
+  function row(k, v) { var tr = el('tr'); tr.appendChild(td(k, 'text-gray-400')); tr.appendChild(td(v)); body.appendChild(tr); }
+  row('Started', run.started + ' (' + run.trigger + ')');
+  row('Sources', (run.sources || []).join(', '));
+  if (run.probe) {
+    var ports = Object.keys(run.probe.ports || {}).map(function (k) { return k + ' ' + run.probe.ports[k]; }).join(', ');
+    row('Probe', run.probe.targets + ' target(s), ' + run.probe.findings + ' finding(s)' + (ports ? ' — ' + ports : ''));
+    var skipped = Object.keys(run.probe.skipped || {}).map(function (k) { return k.replace(/_/g, ' ') + ' ' + run.probe.skipped[k]; }).join(', ');
+    if (skipped) row('Not probed', skipped);
+    if (run.probe.retried_without_name) row('Retried', run.probe.retried_without_name + ' probe(s) again without a server name');
+    var silent = run.probe.unanswered || [];
+    if (silent.length) {
+      var box = el('details');
+      box.appendChild(el('summary', 'cursor-pointer', silent.length + ' probe(s) got no answer (a timeout usually means the Plugger host is not allowed to reach the port)'));
+      silent.forEach(function (u) { box.appendChild(el('div', 'mono text-xs text-gray-400', u.hostname + ' ' + u.ip + ':' + u.port + ' — ' + u.status + (u.message ? ' — ' + u.message : ''))); });
+      var tr = el('tr'); tr.appendChild(td('No answer', 'text-gray-400')); tr.appendChild(td(box)); body.appendChild(tr);
+    }
+  }
+  if (run.ingest) {
+    row('Uploads', (run.ingest.files || []).length + ' file(s), ' + run.ingest.findings + ' finding(s)');
+    (run.ingest.files || []).forEach(function (f) { row('  ' + f.name, f.error ? f.error : f.findings + ' finding(s), ' + f.matched + ' matched'); });
+  }
+  if (run.writes) {
+    var w = run.writes;
+    row('Labels', run.dry_run ? w.planned + ' planned, nothing written (dry run)' : w.written + ' written, ' + w.failed + ' failed' + (w.aborted ? ' — aborted' : ''));
+    if (w.dimension) row('Dimension', w.dimension + ((w.labels_created || []).length ? ', created values: ' + w.labels_created.join(', ') : ''));
+  }
+}
+
+function renderUnmatched() {
+  var body = $('unmatched-body'); clear(body);
+  var rows = (view.unmatched || []).map(function (u) { return { f: u, why: u.reason }; })
+    .concat((view.out_of_scope || []).map(function (u) { return { f: u, why: 'workload ' + u.hostname + ' is outside SCOPE_LABELS' }; }));
+  if (!rows.length) { emptyRow(body, 7, 'None.'); return; }
+  rows.forEach(function (r) {
+    var tr = el('tr');
+    tr.appendChild(td(r.f.ip, 'mono')); tr.appendChild(td(r.f.port + '/' + r.f.transport, 'mono')); tr.appendChild(td(r.f.protocol));
+    tr.appendChild(td(chip(r.f.kex_status))); tr.appendChild(td((r.f.names || []).join(', '), 'text-gray-400'));
+    tr.appendChild(td(r.why)); tr.appendChild(td(r.f.file, 'mono text-gray-400'));
+    body.appendChild(tr);
+  });
+}
+
+function renderClients() {
+  var body = $('clients-body'); clear(body);
+  var rows = view.clients || [];
+  if (!rows.length) { emptyRow(body, 6, 'None.'); return; }
+  rows.forEach(function (c) {
+    var tr = el('tr');
+    tr.appendChild(td(c.ip, 'mono')); tr.appendChild(td(c.hostname)); tr.appendChild(td(c.protocol));
+    tr.appendChild(td(el('span', 'chip ' + (c.offers_pq ? 's-pq' : 's-classical'), c.offers_pq ? 'yes' : 'no')));
+    tr.appendChild(td(c.handshakes)); tr.appendChild(td((c.servers || []).join(', '), 'mono text-gray-400'));
+    body.appendChild(tr);
+  });
+}
+
+function renderLog() {
+  var body = $('log-body'); clear(body);
+  var rows = (view.writelog || []).slice().reverse();
+  if (!rows.length) { emptyRow(body, 5, 'Nothing written yet.'); return; }
+  rows.forEach(function (r) {
+    var tr = el('tr');
+    tr.appendChild(td(r.at, 'text-gray-400')); tr.appendChild(td(r.hostname));
+    tr.appendChild(td(chip(r.old))); tr.appendChild(td(chip(r['new'])));
+    tr.appendChild(td(basedOn(r.findings), 'text-gray-400'));
+    body.appendChild(tr);
+  });
+}
+
+async function refresh() {
+  try {
+    view = await (await fetch('api/state')).json();
+  } catch (e) { return; }
+  renderHeader(); renderCards(); renderDiff(); renderWorkloads(); renderUploads(); renderRun(); renderUnmatched(); renderClients(); renderLog();
+}
+
+async function startRun(query) {
+  $('btn-run').disabled = true;
+  await fetch('api/run' + query, { method: 'POST' });
+  setTimeout(refresh, 800);
+}
+
+$('btn-run').addEventListener('click', function () { startRun(''); });
+$('btn-ingest').addEventListener('click', function () { startRun('?source=ingest'); });
+$('wl-filter').addEventListener('input', function () { if (view) renderWorkloads(); });
+$('btn-upload').addEventListener('click', async function () {
+  var file = $('file').files[0], msg = $('upload-msg');
+  if (!file) { msg.textContent = 'Choose a file first.'; return; }
+  var limit = view && view.config ? view.config.max_upload_mb : 50;
+  if (file.size > limit * 1048576) { msg.textContent = 'Refused: the file is larger than the ' + limit + ' MB limit (MAX_UPLOAD_MB).'; return; }
+  msg.textContent = 'Uploading…';
+  try {
+    var resp = await fetch('api/upload?filename=' + encodeURIComponent(file.name), { method: 'POST', body: file });
+    var out = await resp.json();
+    msg.textContent = resp.ok ? 'Stored ' + out.name + ' (' + out.type + ').' : 'Refused: ' + (out.error || resp.status);
+  } catch (e) { msg.textContent = 'Upload failed.'; }
+  $('file').value = '';
+  refresh();
+});
+$('btn-log').addEventListener('click', async function () {
+  var rows = await (await fetch('api/writelog')).json();
+  var blob = new Blob([rows.map(function (r) { return JSON.stringify(r); }).join('\n') + '\n'], { type: 'application/x-ndjson' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'pqc-scout-writelog.jsonl';
+  document.body.appendChild(a); a.click(); a.remove();
+});
+
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

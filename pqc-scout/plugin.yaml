@@ -1,0 +1,66 @@
+apiVersion: plugger/v1
+name: pqc-scout
+version: 0.1.0
+image: plugger-pqc-scout:latest
+access: readwrite
+
+schedule:
+  mode: daemon
+
+env:
+  - name: DRY_RUN
+    required: false
+    default: "true"
+  - name: MODE
+    required: false
+    default: "probe,ingest"
+  - name: LABEL_KEY
+    required: false
+    default: "pqc"
+  - name: SCOPE_LABELS
+    required: false
+    default: ""
+  - name: PROBE_PORTS
+    required: false
+    default: "22,443,500,4500,8443"
+  - name: PROBE_RATE
+    required: false
+    default: "10"
+  - name: PROBE_TIMEOUT
+    required: false
+    default: "5"
+  - name: PROBE_WITHOUT_PORT_DATA
+    required: false
+    default: "false"
+  - name: STABLE_RUNS
+    required: false
+    default: "2"
+  - name: MAX_LABEL_CHANGES
+    required: false
+    default: "200"
+  - name: POLICY
+    required: false
+    default: "general"
+  - name: POLL_INTERVAL
+    required: false
+    default: "604800"
+  - name: FINDING_TTL_DAYS
+    required: false
+    default: "30"
+  - name: MAX_UPLOAD_MB
+    required: false
+    default: "50"
+  - name: PCE_TLS_SKIP_VERIFY
+    required: false
+    default: "true"
+
+health:
+  endpoint: /healthz
+  port: 8080
+  interval: 30s
+  timeout: 5s
+  retries: 3
+
+resources:
+  memoryLimit: 512m
+  cpuLimit: "1.0"

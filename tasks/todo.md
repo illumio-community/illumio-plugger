@@ -83,3 +83,42 @@ Findings
   (3 attempts, cause logged) yields traffic_check=failed and zero "no traffic" flags.
 - 23 tests pass (SDK 7, stale-workloads 3, rule-hit-count 13); registry + manifest validators pass.
 - Not done: portal changelog card (convention: at the next plugger tag).
+
+## pqc-scout plugin (2026-12-18) — from the handoff doc "Handoff: pqc-scout plugin for Plugger"
+Verify-first results:
+- quantum-sniffer 0.6.0 is on PyPI (GPL-3.0, needs scapy). Probe: `--probe-list FILE --output-json OUT --timeout --workers [--policy]`.
+  There is NO rate-limit flag — the plugin throttles by chunking the probe list. pcap replay: `-o BASE -r file -q` → BASE.jsonl.
+- Probe JSON: `{metadata, summary, results:[{target_ip,target_port,protocol,status,kex_status,auth_status,quantum_priority,...}]}`.
+- `pqc_label` in quantum-sniffer maps to yes/hybrid/no/unknown (collapses classical-weak) — does not fit; use kex_status values as the handoff says.
+- Label dimension: `POST /label_dimensions {key, display_name}` (same call nozomi/ise/dragos-sync use). Workload label PUT replaces the full list.
+- Listening ports: `services.open_service_ports`; not reliably in the list response → per-workload GET fallback. Unmanaged workloads have none.
+- Demo PCE is down (HTTP 500 from every API call, certificate expired 2026-12-16) → no live PCE verification possible today.
+- Deviation: `mode: daemon` with a weekly POLL_INTERVAL instead of `mode: cron` — a cron container exits, the dashboard/upload need a running one.
+
+- [ ] Scaffold pqc-scout/ (plugin.yaml, metadata, Dockerfile with tcpdump for pcap replay, requirements, SDK copy)
+- [ ] pqc_scout package: normalize, aggregate, state, probe, ingest, pce (dimension + labels + safe label write)
+- [ ] main.py run pipeline + API (state, upload, run, writelog) + ui/dashboard.html (no innerHTML with data)
+- [ ] SDK: opt-in `max_body_bytes` (413 before reading the body) — canonical + pqc-scout copy
+- [ ] Real fixtures: probe JSON + capture JSONL from quantum-sniffer in the image
+- [ ] Tests: aggregation/stability, label write safety, probe list, normalization, ingest type check
+- [ ] README, registry entry, portal card + docs, root README counts, validators
+- [ ] Build image, container smoke test (health, default config probes/writes nothing, upload → findings)
+
+### pqc-scout — done (2026-12-18)
+- [x] Scaffold, pqc_scout package, main.py pipeline + API, ui/dashboard.html (DOM built with textContent, no innerHTML)
+- [x] SDK `max_body_bytes` (canonical + pqc-scout copy; the other 12 copies get it with the next SDK sync)
+- [x] Real fixtures from quantum-sniffer 0.6.0 in the image (probe JSON, capture JSONL)
+- [x] 58 tests (units + pipeline against an in-memory PCE), all pass in the image
+- [x] README, registry entry (preview, readwrite), portal card + docs + counts (34), root README, validators pass
+- [x] Image built; e2e in a container with the real quantum-sniffer (probes + pcap replay as uid 1000); HTTP smoke
+      (health, dashboard, upload ok / wrong type 400 / oversize 413); installed on the local daemon, proxy path works
+- [ ] Validate against a live PCE: label dimension create, workload label write, listening-port data (demo PCE was down)
+- [ ] Push (CI then builds ghcr.io/illumio-community/plugger-pqc-scout:0.1.0; the new package must be made public)
+
+### Review
+- Deviations from the handoff, all deliberate: daemon instead of cron (UI needs a running container); no rate-limit flag in
+  quantum-sniffer, so the plugin chunks the probe list; a first label is written at once, STABLE_RUNS applies to changes;
+  findings are kept per service and source with a TTL; label values stay kex_status (quantum-sniffer's own pqc_label
+  collapses classical-weak into "no"); a probe rejected for its server name is retried once without one.
+- Not verified live: everything that needs a PCE. Label write safety is proven against a fake that replaces the label
+  list like the PCE does, plus read-back verification at run time.

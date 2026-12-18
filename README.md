@@ -6,7 +6,7 @@
 
 <p align="center">
 
-[![Plugins](https://img.shields.io/badge/plugins-33-blue)](https://illumio-community.github.io/illumio-plugger/)
+[![Plugins](https://img.shields.io/badge/plugins-34-blue)](https://illumio-community.github.io/illumio-plugger/)
 [![Languages](https://img.shields.io/badge/templates-Go%20%7C%20Python%20%7C%20Shell%20%7C%20JavaScript-green)](docs/plugin-development.md)
 [![License](https://img.shields.io/badge/license-Apache%202.0-lightgrey)](LICENSE)
 [![Portal](https://img.shields.io/badge/portal-live-brightgreen)](https://illumio-community.github.io/illumio-plugger/)
@@ -68,7 +68,7 @@ Analyzes PCE traffic flows to build an application dependency graph. Surfaces bl
 
 ---
 
-## All 33 Plugins
+## All 34 Plugins
 
 > ⚠️ **Maturity note:** plugins marked **preview** (and **example**) may not have been tested against a live PCE or the target integration. Validate them in a non-production environment before relying on them.
 
@@ -84,6 +84,7 @@ Analyzes PCE traffic flows to build an application dependency graph. Surfaces bl
 | [pce-expiry-watch](pce-expiry-watch/) | Warns before PCE service accounts, pairing keys, license, or TLS certificate expire — daily checks publish to the reporting bus | Cron |
 | [stale-workloads](stale-workloads/) | Find offline, unresponsive, and traffic-silent workloads — with optional cleanup | Daemon + UI |
 | [network-discovery](network-discovery/) | Scan traffic for bare IPs, reverse-DNS, create unmanaged workloads | Daemon + UI |
+| [pqc-scout](pqc-scout/) | Post-quantum crypto status per workload — probes TLS/SSH/IKE listeners with quantum-sniffer or ingests its captures, writes a custom `pqc` label (dry run by default) | Daemon + UI |
 
 ### AI & Security Analysis
 
