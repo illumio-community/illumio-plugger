@@ -131,4 +131,4 @@ Verify-first results:
 - [x] Daemon: dashboard can request a reload; reload now updates the config in place (the dashboard kept the old PCE after `plugger reload` before — start/restart from the dashboard used stale credentials)
 - [x] Tests: config (4), dashboard settings (8); `go test ./...` green; e2e on a throwaway instance (own config + data dir, port 18811)
 - [x] docs/operations.md: "Changing the PCE or its API Key"
-- [ ] Release (tag) so the Homebrew binary gets it; portal changelog card at that tag
+- [x] Release v0.15.12 (portal changelog card covers pqc-scout, rule-hit-count, Settings page, #57/#58, reload fix)

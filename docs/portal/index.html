@@ -801,12 +801,52 @@ html:not(.dark) .docs-content ul,html:not(.dark) .docs-content ol { color:#37415
 
     <div class="space-y-8">
 
+        <!-- v0.15.12 -->
+        <div class="bg-dark-800 rounded-xl border border-gray-700 p-6">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-3">
+                    <span class="text-lg font-bold text-white">v0.15.12</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-green-500/15 text-green-300 border border-green-500/30">latest</span>
+                </div>
+                <span class="text-sm text-gray-500">December 18, 2026</span>
+            </div>
+            <div class="space-y-3 text-sm">
+                <div>
+                    <h4 class="font-semibold text-blue-400 mb-1">New Plugins</h4>
+                    <ul class="text-gray-300 space-y-1 ml-4 list-disc">
+                        <li><strong>pqc-scout</strong> &mdash; post-quantum crypto status per workload, written to a custom <code>pqc</code> label; probes TLS, SSH and IKE listeners with quantum-sniffer or ingests its captures. Preview, dry run by default, <a href="https://github.com/illumio-community/illumio-plugger/blob/main/pqc-scout/TESTERS.md" class="text-blue-400 hover:underline">testers wanted</a>.</li>
+                        <li><strong>rule-hit-count</strong> &mdash; per-rule hit counts from the PCE's Rule Hit Count report: never-hit, idle and active rules, history beyond the PCE's 90 days.</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-purple-400 mb-1">Features</h4>
+                    <ul class="text-gray-300 space-y-1 ml-4 list-disc">
+                        <li><strong>Settings page</strong> &mdash; set the PCE host, port, org ID and API key in the dashboard, test the connection, and save: all plugins restart with the new connection. The stored secret is never shown.</li>
+                        <li><strong>SDK</strong> &mdash; <code>describe_error()</code> and <code>app.retry()</code> for PCE calls that fail transiently; <code>app.max_body_bytes</code> caps upload size.</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-red-400 mb-1">Bug Fixes</h4>
+                    <ul class="text-gray-300 space-y-1 ml-4 list-disc">
+                        <li><strong>Reload</strong> &mdash; after <code>plugger reload</code> the dashboard kept the old config, so a plugin restarted from the dashboard still got the old PCE credentials.</li>
+                        <li><strong>PCE_TLS_SKIP_VERIFY</strong> &mdash; ai-assisted-rules, palo-alto-dag-sync, policy-diff and the Python template ignored the setting and never verified the PCE certificate (#58).</li>
+                        <li><strong>stale-workloads</strong> &mdash; a failed traffic query no longer flags every workload as &ldquo;no traffic&rdquo;; the query is retried and the real error is logged (#57).</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-yellow-400 mb-1">Documentation</h4>
+                    <ul class="text-gray-300 space-y-1 ml-4 list-disc">
+                        <li><strong>vmaps-handler</strong> &mdash; Rapid7 InsightVM through the Qualys-compatible export.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
         <!-- v0.15.11 -->
         <div class="bg-dark-800 rounded-xl border border-gray-700 p-6">
             <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-3">
                     <span class="text-lg font-bold text-white">v0.15.11</span>
-                    <span class="text-xs px-2 py-0.5 rounded bg-green-500/15 text-green-300 border border-green-500/30">latest</span>
                 </div>
                 <span class="text-sm text-gray-500">November 13, 2026</span>
             </div>
