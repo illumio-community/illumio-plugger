@@ -25,7 +25,8 @@ class IllumioApiException(Exception):
     pass
 
 
-NOW = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+# Relative to the real clock: the plugin compares heartbeats with the current time.
+NOW = datetime.now(timezone.utc)
 ONLINE_RECENT = (NOW - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
