@@ -90,3 +90,6 @@
 `rm -rf "$dir"/*` on an empty directory fails with "no matches found" in zsh and the rest of the `&&`/`;` line
 never runs (the container test silently did not start). Remove and recreate the directory instead
 (`rm -rf "$dir"; mkdir -p "$dir"`), and never leave an unquoted glob in a multi-step shell line.
+
+- A test that compares fixture timestamps with the real clock must build the fixture from `datetime.now()`, never from a fixed date: the stale-workloads suite passed on the day it was written and failed in CI eight days later.
+- Check the CI result of a commit before tagging a release on top of it.

@@ -144,4 +144,6 @@ Found while Alex set `SCOPE_LABELS=*` for pqc-scout and the container still star
 - [x] Tests: scheduler (4, three of them fail on v0.15.12), reload (1); `go test -race ./...` green
 - [x] e2e on a throwaway instance (own config, data dir, network; port 18811): setting saved without restart survives a
       reload and a shutdown and reaches the new container; killed container is restarted after a reload; cron runs after a reload
-- [ ] Release v0.15.13, restart the local daemon on it
+- [x] Released v0.15.13 (2026-12-22); local daemon restarted on it, pqc-scout settings kept, policy-diff back up
+- [x] CI: stale-workloads tests had a fixed date (2026-12-14) and began failing once the real date passed the stale
+      threshold; they now use the real clock (dc78b58)
