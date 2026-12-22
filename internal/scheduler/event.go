@@ -128,18 +128,21 @@ func (e *EventScheduler) executeEvent(runID int, event json.RawMessage) {
 		return
 	}
 
-	containerName := fmt.Sprintf("plugger-%s-evt-%d", e.plugin.Name, runID)
-	slog.Info("event triggered", "plugin", e.plugin.Name, "run", runID)
+	// Run with the settings as they are stored now, not as they were at daemon start.
+	p := freshPlugin(e.deps.Store, e.plugin)
+
+	containerName := fmt.Sprintf("plugger-%s-evt-%d", p.Name, runID)
+	slog.Info("event triggered", "plugin", p.Name, "run", runID)
 
 	// Build env with event payload injected
 	overrides := make(map[string]string)
-	for k, v := range e.plugin.EnvOverrides {
+	for k, v := range p.EnvOverrides {
 		overrides[k] = v
 	}
 	overrides["PLUGGER_EVENT_PAYLOAD"] = string(event)
 
 	// Create a temporary plugin copy for env building
-	tmpPlugin := *e.plugin
+	tmpPlugin := *p
 	tmpPlugin.EnvOverrides = overrides
 	pluggerEnv := plugin.PluggerEnvConfig{
 		PluggerURL:   "http://host.docker.internal:8800",
@@ -149,22 +152,22 @@ func (e *EventScheduler) executeEvent(runID int, event json.RawMessage) {
 
 	labels := map[string]string{
 		ct.LabelManaged: "true",
-		ct.LabelPlugin:  e.plugin.Name,
+		ct.LabelPlugin:  p.Name,
 		ct.LabelMode:    "event",
 	}
 
 	var memory int64
 	var cpus string
-	if e.plugin.Manifest.Resources != nil {
-		memory = lifecycle.ParseMemory(e.plugin.Manifest.Resources.MemoryLimit)
-		cpus = e.plugin.Manifest.Resources.CPULimit
+	if p.Manifest.Resources != nil {
+		memory = lifecycle.ParseMemory(p.Manifest.Resources.MemoryLimit)
+		cpus = p.Manifest.Resources.CPULimit
 	}
 
 	_ = e.deps.Runtime.Remove(ctx, containerName)
 
 	containerID, err := e.deps.Runtime.Create(ctx, ct.CreateOpts{
 		Name:    containerName,
-		Image:   e.plugin.Manifest.Image,
+		Image:   p.Manifest.Image,
 		Env:     env,
 		Network: e.deps.Config.Plugger.Network,
 		Labels:  labels,
@@ -172,7 +175,7 @@ func (e *EventScheduler) executeEvent(runID int, event json.RawMessage) {
 		CPUs:    cpus,
 	})
 	if err != nil {
-		slog.Error("event: create failed", "plugin", e.plugin.Name, "run", runID, "error", err)
+		slog.Error("event: create failed", "plugin", p.Name, "run", runID, "error", err)
 		e.mu.Lock()
 		e.totalFailed++
 		e.mu.Unlock()
@@ -180,7 +183,7 @@ func (e *EventScheduler) executeEvent(runID int, event json.RawMessage) {
 	}
 
 	if err := e.deps.Runtime.Start(ctx, containerID); err != nil {
-		slog.Error("event: start failed", "plugin", e.plugin.Name, "run", runID, "error", err)
+		slog.Error("event: start failed", "plugin", p.Name, "run", runID, "error", err)
 		_ = e.deps.Runtime.Remove(ctx, containerID)
 		e.mu.Lock()
 		e.totalFailed++
@@ -195,12 +198,12 @@ func (e *EventScheduler) executeEvent(runID int, event json.RawMessage) {
 		case <-ctx.Done():
 		case result := <-waitCh:
 			if result.StatusCode == 0 {
-				slog.Info("event completed", "plugin", e.plugin.Name, "run", runID)
+				slog.Info("event completed", "plugin", p.Name, "run", runID)
 				e.mu.Lock()
 				e.totalSuccess++
 				e.mu.Unlock()
 			} else {
-				slog.Warn("event exited non-zero", "plugin", e.plugin.Name, "run", runID, "exitCode", result.StatusCode)
+				slog.Warn("event exited non-zero", "plugin", p.Name, "run", runID, "exitCode", result.StatusCode)
 				e.mu.Lock()
 				e.totalFailed++
 				e.mu.Unlock()

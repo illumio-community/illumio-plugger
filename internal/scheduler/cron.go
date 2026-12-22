@@ -31,6 +31,7 @@ func (c *CronScheduler) Name() string { return c.plugin.Name }
 // Start begins the cron schedule.
 func (c *CronScheduler) Start(ctx context.Context) error {
 	ctx, c.cancel = context.WithCancel(ctx)
+	c.plugin = freshPlugin(c.deps.Store, c.plugin)
 
 	c.cron = cron.New()
 	entryID, err := c.cron.AddFunc(c.plugin.Manifest.Schedule.Cron, func() {
@@ -72,6 +73,8 @@ func (c *CronScheduler) Stop(ctx context.Context) error {
 }
 
 func (c *CronScheduler) executeRun(ctx context.Context) {
+	// Run with the settings as they are stored now, not as they were at daemon start.
+	c.plugin = freshPlugin(c.deps.Store, c.plugin)
 	slog.Info("cron triggered", "plugin", c.plugin.Name)
 
 	if err := lifecycle.StartPlugin(ctx, c.deps, c.plugin); err != nil {
@@ -110,7 +113,11 @@ func (c *CronScheduler) executeRun(ctx context.Context) {
 		_ = c.deps.Runtime.Remove(ctx, c.plugin.ContainerID)
 	}
 
-	// Update state back to installed (idle)
+	// Update state back to installed (idle). The outcome goes onto the stored
+	// copy, so settings saved while the run was going survive it.
+	ran := c.plugin
+	c.plugin = freshPlugin(c.deps.Store, ran)
+	c.plugin.LastExitCode, c.plugin.LastStopped, c.plugin.LastError = ran.LastExitCode, ran.LastStopped, ran.LastError
 	c.plugin.State = plugin.StateInstalled
 	c.plugin.ContainerID = ""
 

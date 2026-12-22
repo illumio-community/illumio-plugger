@@ -224,27 +224,7 @@ This is the production way to run plugger — suitable for systemd/launchd.`,
 
 					// Restart all running plugins (they get new env vars from updated config)
 					slog.Info("restarting all plugins with new config...")
-					restartCtx, restartCancel := context.WithTimeout(context.Background(), 2*time.Minute)
-					restarted := 0
-					for name, sched := range schedulers {
-						func() {
-							defer func() {
-								if r := recover(); r != nil {
-									slog.Error("panic restarting plugin", "plugin", name, "panic", r)
-								}
-							}()
-							slog.Info("restarting plugin", "plugin", name)
-							if stopErr := sched.Stop(restartCtx); stopErr != nil {
-								slog.Warn("error stopping plugin for reload", "plugin", name, "error", stopErr)
-							}
-							if startErr := sched.Start(restartCtx); startErr != nil {
-								slog.Error("error restarting plugin", "plugin", name, "error", startErr)
-							} else {
-								restarted++
-							}
-						}()
-					}
-					restartCancel()
+					restarted := restartSchedulers(ctx, schedulers)
 
 					slog.Info("reload complete", "plugins_restarted", restarted)
 					fmt.Printf("Reloaded: %d plugin(s) restarted with new config\n", restarted)
@@ -290,6 +270,36 @@ This is the production way to run plugger — suitable for systemd/launchd.`,
 	cmd.Flags().StringVar(&addr, "addr", "localhost:8800", "dashboard listen address")
 	cmd.Flags().BoolVar(&noDashboard, "no-dashboard", false, "run without the web dashboard")
 	return cmd
+}
+
+// restartSchedulers stops and starts every scheduler for a config reload and
+// returns how many started again. ctx is the daemon's own context: a scheduler
+// keeps the context it is started with for as long as it runs (crash restarts,
+// cron runs, event runs), so it must not get one that ends with the reload.
+func restartSchedulers(ctx context.Context, schedulers map[string]scheduler.Scheduler) int {
+	stopCtx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	restarted := 0
+	for name, sched := range schedulers {
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					slog.Error("panic restarting plugin", "plugin", name, "panic", r)
+				}
+			}()
+			slog.Info("restarting plugin", "plugin", name)
+			if stopErr := sched.Stop(stopCtx); stopErr != nil {
+				slog.Warn("error stopping plugin for reload", "plugin", name, "error", stopErr)
+			}
+			if startErr := sched.Start(ctx); startErr != nil {
+				slog.Error("error restarting plugin", "plugin", name, "error", startErr)
+			} else {
+				restarted++
+			}
+		}()
+	}
+	return restarted
 }
 
 // reconcileState syncs stored plugin state with actual Docker container state.

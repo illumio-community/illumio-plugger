@@ -132,3 +132,16 @@ Verify-first results:
 - [x] Tests: config (4), dashboard settings (8); `go test ./...` green; e2e on a throwaway instance (own config + data dir, port 18811)
 - [x] docs/operations.md: "Changing the PCE or its API Key"
 - [x] Release v0.15.12 (portal changelog card covers pqc-scout, rule-hit-count, Settings page, #57/#58, reload fix)
+
+## Plugin settings lost + no supervision after a reload (2026-12-22)
+Found while Alex set `SCOPE_LABELS=*` for pqc-scout and the container still started with an empty scope.
+- [x] Root cause 1: `DaemonScheduler.Stop` wrote its own, older plugin snapshot back to the store, so settings saved in the
+      dashboard since the last (re)start were dropped by a reload or a daemon shutdown. Cron and event schedulers ran with
+      the snapshot from daemon start. Fix: schedulers take the stored copy (`freshPlugin`) before they start a container or write back.
+- [x] Root cause 2: a reload started the schedulers on a context that was cancelled when the reload returned: no crash
+      restarts, health-check restarts ignored, cron runs failed with "context canceled" (seen on the local daemon since the
+      2026-12-18 reload: pce-expiry-watch failed daily, policy-diff stayed down). Fix: `restartSchedulers` starts on the daemon context.
+- [x] Tests: scheduler (4, three of them fail on v0.15.12), reload (1); `go test -race ./...` green
+- [x] e2e on a throwaway instance (own config, data dir, network; port 18811): setting saved without restart survives a
+      reload and a shutdown and reaches the new container; killed container is restarted after a reload; cron runs after a reload
+- [ ] Release v0.15.13, restart the local daemon on it

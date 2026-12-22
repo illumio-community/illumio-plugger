@@ -63,11 +63,10 @@ func (d *DaemonScheduler) Plugin() *plugin.Plugin {
 // that external changes (CLI upgrade, dashboard reinstall) are picked up on the
 // next (re)start. Runtime fields like ContainerID are re-derived by StartPlugin.
 func (d *DaemonScheduler) reloadFromStore() {
-	if fresh, err := d.deps.Store.Get(d.plugin.Name); err == nil && fresh != nil {
-		d.mu.Lock()
-		d.plugin = fresh
-		d.mu.Unlock()
-	}
+	fresh := freshPlugin(d.deps.Store, d.plugin)
+	d.mu.Lock()
+	d.plugin = fresh
+	d.mu.Unlock()
 }
 
 // Start launches the plugin and watches for crashes.
@@ -81,6 +80,12 @@ func (d *DaemonScheduler) Start(ctx context.Context) error {
 	d.mu.Lock()
 	d.done = make(chan struct{})
 	d.mu.Unlock()
+
+	// A restart requested before this start is served by the start itself.
+	select {
+	case <-d.restartCh:
+	default:
+	}
 
 	// Pick up any manifest changes made while the daemon was down.
 	d.reloadFromStore()
@@ -112,6 +117,9 @@ func (d *DaemonScheduler) Stop(ctx context.Context) error {
 	case <-time.After(35 * time.Second):
 		slog.Warn("daemon scheduler stop timed out", "plugin", d.plugin.Name)
 	}
+	// StopPlugin writes the plugin back: take the stored copy first, or settings
+	// saved from the dashboard since the last (re)start would be lost.
+	d.reloadFromStore()
 	return lifecycle.StopPlugin(ctx, d.deps, d.plugin)
 }
 
@@ -169,6 +177,7 @@ func (d *DaemonScheduler) watchLoop(ctx context.Context) {
 
 		if fails > d.maxFails {
 			slog.Error("daemon exceeded max restart attempts", "plugin", d.plugin.Name, "attempts", fails)
+			d.reloadFromStore()
 			d.plugin.State = plugin.StateErrored
 			d.plugin.LastError = "exceeded max restart attempts"
 			d.deps.Store.Put(d.plugin)
