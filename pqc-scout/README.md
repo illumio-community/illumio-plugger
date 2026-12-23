@@ -27,6 +27,25 @@ plugger install pqc-scout
 
 Open the dashboard at `/plugins/pqc-scout/ui/` on the Plugger dashboard.
 
+## Upgrade
+
+```bash
+plugger outdated             # is there a newer version?
+plugger upgrade pqc-scout
+```
+
+The Plugins page of the Plugger dashboard offers the same as an update button.
+
+- Your settings are kept, and so is everything under `/data`: findings, the write log and the run logs.
+- A setting you saved keeps its value, even when a new version changes the default. Saving on the plugin page of the dashboard stores every field, so from then on all values are your own. `plugger config pqc-scout` shows for each setting whether it is `set` or still `default`, and this puts one back on the current default:
+
+  ```bash
+  plugger config pqc-scout --unset MAX_LABEL_CHANGES --restart
+  ```
+
+  Example: 0.1.2 raised the default of `MAX_LABEL_CHANGES` from 200 to 5000. An install with saved settings still has 200 after the upgrade.
+- A run starts right after an upgrade, or after any restart, when a setting that affects the result differs from the last run: `DRY_RUN`, `MODE`, `LABEL_KEY`, `SCOPE_LABELS`, `PROBE_PORTS`, `PROBE_WITHOUT_PORT_DATA`, `STABLE_RUNS`, `MAX_LABEL_CHANGES` or `POLICY`. That includes a default that changed with the new version. With `DRY_RUN` on the run writes nothing, but it does probe. Otherwise the next run comes on schedule.
+
 ## First run, step by step
 
 1. Set `SCOPE_LABELS` to a small set of workloads, for example `env=test,app=payments`. Leave `DRY_RUN` on. Do it on the plugin's page in the Plugger dashboard (Configuration, then Save & Restart), or from the command line with Plugger 0.15.14 or later:
