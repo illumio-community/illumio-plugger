@@ -294,6 +294,9 @@ def test_listening_ports_are_read_per_workload_when_the_list_lacks_them(tmp_path
     pce.get = get
     view = run(pce, cfg(tmp_path, SCOPE_LABELS="env=prod"), FakeSniffer(ANSWERS))
     assert view["run"]["probe"]["targets"] == 3 and view["run"]["probe"]["findings"] == 3
+    # the step is slow on a real PCE: the log announces it before it starts
+    assert "reading the listening ports of 2 workload(s) from the PCE one by one" in \
+        runlog.latest(os.path.join(str(tmp_path), "runs"))["text"]
 
 
 def test_pce_failure_is_reported_and_retried_not_recorded(tmp_path, reports):

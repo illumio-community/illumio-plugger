@@ -10,7 +10,7 @@ COPY pqc_scout /app/pqc_scout
 COPY ui /app/ui
 COPY .plugger/metadata.yaml /.plugger/metadata.yaml
 COPY plugin.yaml /.plugger/plugin.yaml
-ARG VERSION=0.1.2
+ARG VERSION=0.1.3
 RUN sed -i "s/^  version: .*/  version: \"${VERSION}\"/" /.plugger/metadata.yaml || true
 USER plugin
 WORKDIR /app

@@ -211,3 +211,12 @@ A tester could not tell from the log what a run did (it logged only start-up and
 - [x] Test for the default, exactly-at-the-cap and one-over; 69 pass in the image
 - Note: an install whose settings were saved in the dashboard has the old 200 stored as a setting and keeps it.
   For installs without that, the new default changes the settings fingerprint, so one run starts right after the upgrade.
+
+## pqc-scout 0.1.3: the statuses explained (2026-12-23)
+- [x] README "What falls under each value": TLS / SSH / IKEv2 algorithms per status, taken from quantum-sniffer 0.6.0
+      (`pq.py`, `crypto_risk.py`, the probers), and how to read a result (probe vs capture, authentication is separate)
+- [x] README "Post-quantum background": threat, harvest now decrypt later, the NIST standards, why hybrid, what a move takes
+- [x] Plugin dashboard: collapsible "What do the statuses mean" table under the status cards
+- [x] Run log announces the per-workload port reads before they start (a minute of silence on 182 workloads otherwise)
+- [x] 69 tests pass in the image; portal docs and changelog line follow
+- Version claims about third-party software (OpenSSL 3.5, OpenSSH 9.0 / 10.0) are from memory, not checked against release notes.

@@ -99,7 +99,7 @@ volumes:
 
 info:
   title: PQC Scout
-  version: "0.1.2"
+  version: "0.1.3"
   description: "Post-quantum crypto status per workload — probes TLS, SSH and IKE listeners with quantum-sniffer (or ingests its captures) and writes the result to a custom pqc label dimension, dry run by default"
   author: Illumio
   license: Apache-2.0

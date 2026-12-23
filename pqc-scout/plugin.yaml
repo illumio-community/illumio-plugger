@@ -1,6 +1,6 @@
 apiVersion: plugger/v1
 name: pqc-scout
-version: 0.1.2
+version: 0.1.3
 image: plugger-pqc-scout:latest
 access: readwrite
 

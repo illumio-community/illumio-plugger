@@ -24,7 +24,7 @@ from pqc_scout import state as st
 
 app = Plugin("pqc-scout")
 
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 RETRY_AFTER_FAILURE = 600      # seconds before a run that could not reach the PCE is retried
 DETAIL_PAUSE = 0.15            # pause between per-workload reads (stays under the PCE rate limit)
 VIEW_ROWS = 2000
@@ -253,10 +253,14 @@ def run_cycle(pce, cfg, trigger="schedule", sources=None, now=None,
                 run["probe"]["note"] = "PROBE_PORTS is empty: nothing is probed"
                 rl.say("Probe: %s.", run["probe"]["note"])
             else:
-                fetched = _fill_port_data(pce, scoped, sleep)
-                if fetched:
-                    rl.say("Probe: read the listening ports of %d workload(s) from the PCE one "
-                           "by one (the workload list did not carry them)", fetched)
+                missing = sum(1 for w in scoped
+                              if probe.listening_ports(w) is None and w.get("managed", True))
+                if missing:
+                    # Said before it starts: this step is silent and takes a while.
+                    rl.say("Probe: reading the listening ports of %d workload(s) from the PCE one "
+                           "by one (the workload list did not carry them), about %d s",
+                           missing, missing * (DETAIL_PAUSE + 0.2) + 1)
+                _fill_port_data(pce, scoped, sleep)
                 plan = []
                 targets, skipped = probe.build_targets(scoped, cfg.probe_ports,
                                                        cfg.without_port_data, plan)
