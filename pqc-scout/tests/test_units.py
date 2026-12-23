@@ -441,3 +441,42 @@ def test_corrupt_state_starts_empty(tmp_path):
     assert state.load(str(path))["workloads"] == {}
     path.write_text('{"version": 99, "workloads": {}}')
     assert state.load(str(path))["last_run"] is None
+
+
+# -- run log -------------------------------------------------------------------
+
+def test_run_log_keeps_the_newest_files_and_serves_the_latest(tmp_path):
+    from pqc_scout import runlog
+    for n in range(runlog.KEEP + 2):
+        log = runlog.RunLog()
+        log.say("run %d", n)
+        log.detail("target %d", n)
+        assert log.save(str(tmp_path), started=1000000 + n * 60)
+    names = sorted(os.listdir(str(tmp_path)))
+    assert len(names) == runlog.KEEP and names[0] == "run-19700112T134840Z.log"    # the third run
+    latest = runlog.latest(str(tmp_path))
+    assert latest["name"] == names[-1]
+    assert "run %d\n" % (runlog.KEEP + 1) in latest["text"] and "  target" in latest["text"]
+    assert runlog.latest(str(tmp_path / "missing")) == {"name": "", "text": ""}
+
+
+def test_run_log_caps_the_detail_lines_and_says_so(tmp_path, monkeypatch):
+    from pqc_scout import runlog
+    monkeypatch.setattr(runlog, "MAX_LINES", 3)
+    log = runlog.RunLog()
+    log.say("start")
+    for n in range(5):
+        log.detail("target %d", n)
+    log.say("end")                      # a summary line is never dropped
+    text = log.text()
+    assert text.count("target") == 2 and "end" in text
+    assert "(3 more detail lines left out" in text
+
+
+def test_build_targets_explains_every_workload_for_the_run_log():
+    plan = []
+    probe.build_targets(_workloads(), [22, 443, 500, 4500, 8443], plan=plan)
+    assert len(plan) == len(_workloads())
+    assert {e["skip"] for e in plan} <= {None, "no_address", "no_port_data", "no_allowed_port",
+                                         "ambiguous_address"}
+    assert all(e["ports"] for e in plan if e["skip"] is None)

@@ -81,6 +81,11 @@ config:
     required: false
     type: int
     default: "50"
+  - name: DETAILED_LOG
+    description: Write one log line per workload and per probe target, with what was probed and what came back. Set to false on a large estate to log only the summary of each run
+    required: false
+    type: bool
+    default: "true"
   - name: PCE_TLS_SKIP_VERIFY
     description: Skip TLS certificate verification for the PCE connection
     required: false
@@ -89,12 +94,12 @@ config:
 
 volumes:
   - path: /data
-    description: Findings per workload, stability counters, uploaded files and the label write log
+    description: Findings per workload, stability counters, uploaded files, the label write log and the run logs
     required: true
 
 info:
   title: PQC Scout
-  version: "0.1.0"
+  version: "0.1.1"
   description: "Post-quantum crypto status per workload — probes TLS, SSH and IKE listeners with quantum-sniffer (or ingests its captures) and writes the result to a custom pqc label dimension, dry run by default"
   author: Illumio
   license: Apache-2.0

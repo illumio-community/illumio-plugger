@@ -189,3 +189,17 @@ the store when its container ends.
   stays; dashboard stop / start the same; uninstall stays uninstalled, also across a reload.
 - `plugger upgrade` help no longer warns about a race with the daemon: it is a stop followed by a start, both covered.
 - [x] Released v0.15.14 (2026-12-23); local daemon upgraded and restarted on it, all 10 daemon plugins up, pqc-scout settings kept.
+
+## pqc-scout 0.1.1: a run log that says what it scans and does (2026-12-23)
+A tester could not tell from the log what a run did (it logged only start-up and one probe line), nor why nothing happened.
+- [x] Run log in words: settings in effect, PCE inventory, scope result (with a hint when it is empty or matches nothing),
+      probe plan per workload (probed ports, or why not), result per target, uploads, decision per workload, writes, summary
+- [x] Goes to the container log and to a file per run under /data/runs (last 10 kept; container logs are lost on restart)
+- [x] Dashboard: "Run log" section with Show and Download; `GET /api/runlog`
+- [x] Start-up says in words what will happen (dry run, empty scope) and when the next run is due
+- [x] `DETAILED_LOG` (default true): false leaves out the per-workload and per-target lines
+- [x] Tests in the image; version 0.1.1 (plugin.yaml, metadata, Dockerfile, registry, README, TESTERS, portal docs)
+- Review: 68 tests pass in the image (10 new). Live, read-only, with the built image against the test tenant (empty scope and a
+  scope that matches nothing, so no probe was sent): inventory line, scope hint with the label values in use, run log file,
+  `/api/runlog` and the dashboard section all there. Probe and decision lines are covered by tests only.
+- The run log names hostnames and addresses: README, TESTERS.md and the dashboard say not to post it publicly.

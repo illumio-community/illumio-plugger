@@ -18,12 +18,13 @@ import time
 from types import SimpleNamespace
 
 from plugger_sdk import Plugin, describe_error
-from pqc_scout import aggregate, ingest, normalize, probe
+from pqc_scout import aggregate, explain, ingest, normalize, probe, runlog
 from pqc_scout import pce as pce_api
 from pqc_scout import state as st
 
 app = Plugin("pqc-scout")
 
+VERSION = "0.1.1"
 RETRY_AFTER_FAILURE = 600      # seconds before a run that could not reach the PCE is retried
 DETAIL_PAUSE = 0.15            # pause between per-workload reads (stays under the PCE rate limit)
 VIEW_ROWS = 2000
@@ -58,11 +59,14 @@ def load_config(env=os.environ):
     c.interval = _int(env, "POLL_INTERVAL", 604800, 300)
     c.ttl_days = _int(env, "FINDING_TTL_DAYS", 30, 1)
     c.max_upload = _int(env, "MAX_UPLOAD_MB", 50, 1) * (1 << 20)
+    # Anything but an explicit "false" keeps the per-workload and per-target lines.
+    c.detailed_log = str(env.get("DETAILED_LOG", "true")).strip().lower() not in ("false", "0", "no")
     c.data_dir = str(env.get("DATA_DIR", "/data"))
     c.state_path = os.path.join(c.data_dir, "state.json")
     c.writelog_path = os.path.join(c.data_dir, "writelog.jsonl")
     c.upload_dir = os.path.join(c.data_dir, "uploads")
     c.view_path = os.path.join(c.data_dir, "view.json")
+    c.runlog_dir = os.path.join(c.data_dir, "runs")
     c.fingerprint = hashlib.sha256(repr((
         c.dry_run, sorted(c.mode), c.label_key, c.scope_text, c.probe_ports,
         c.without_port_data, c.stable_runs, c.max_changes, c.policy)).encode()).hexdigest()[:16]
@@ -160,8 +164,14 @@ def run_cycle(pce, cfg, trigger="schedule", sources=None, now=None,
               runner=subprocess.run, sleep=time.sleep):
     """Run the pipeline once and return the dashboard view. Writes only when DRY_RUN is off."""
     now = time.time() if now is None else now
+    began = time.time()
     sources = cfg.mode if sources is None else (set(sources) & cfg.mode)
     data = st.load(cfg.state_path)
+    rl = runlog.RunLog(app.log, cfg.detailed_log)
+    rl.say("Run started (reason: %s; sources: %s; pqc-scout %s)", trigger,
+           ", ".join(sorted(sources)) or "none", VERSION)
+    rl.say(explain.settings(cfg))
+    rl.say(explain.dry_run(cfg))
     run = {"started": st.utc(now), "trigger": trigger, "dry_run": cfg.dry_run,
            "sources": sorted(sources), "errors": [], "warnings": [], "ok": False,
            "probe": {"targets": 0, "findings": 0, "ports": {}, "skipped": {}, "note": ""},
@@ -173,6 +183,24 @@ def run_cycle(pce, cfg, trigger="schedule", sources=None, now=None,
 
     def finish():
         run["finished"] = st.utc()
+        for w in run["warnings"]:
+            rl.problem("Warning: %s", w)
+        for e in run["errors"]:
+            rl.error("Error: %s", e)
+        writes = run["writes"]
+        rl.say("Run finished in %d s: %d probe target(s), %d finding(s) from probes, %d from "
+               "uploads, %d label change(s) %s, %d written, %d warning(s), %d error(s)",
+               time.time() - began, run["probe"]["targets"], run["probe"]["findings"],
+               run["ingest"]["findings"], writes["planned"],
+               "planned (dry run)" if cfg.dry_run else "due", writes["written"],
+               len(run["warnings"]), len(run["errors"]))
+        if run["ok"]:
+            rl.say("Next scheduled run: %s (POLL_INTERVAL=%d s). Run now in the dashboard "
+                   "starts one earlier.", st.utc(now + cfg.interval), cfg.interval)
+        else:
+            rl.say("The run did not complete. It is tried again in %d minutes.",
+                   RETRY_AFTER_FAILURE // 60)
+        run["log"] = rl.save(cfg.runlog_dir) or ""
         if run["ok"]:
             run["finished_ts"] = now
             data["last_run"] = run
@@ -203,27 +231,47 @@ def run_cycle(pce, cfg, trigger="schedule", sources=None, now=None,
     wl_labels = {h: pce_api.workload_labels(w, labels) for h, w in by_href.items()}
     scoped = [w for w in workloads if pce_api.in_scope(wl_labels[w["href"]], scope, everything)]
     scoped_hrefs = {w["href"] for w in scoped}
+    rl.say(explain.inventory(workloads, len(labels), os.environ.get("PCE_HOST"),
+                             os.environ.get("PCE_ORG_ID")))
+    for line in explain.scope(cfg.scope_text, scope, everything, len(scoped), wl_labels):
+        rl.say(line)
     st.forget_missing(data, set(by_href))
 
     fresh, closed = {}, {}
     workdir = tempfile.mkdtemp(prefix="pqc-scout-")
     try:
         # -- probe ---------------------------------------------------------
-        if "probe" in sources:
+        if "probe" not in sources:
+            rl.say("Probe: not part of this run (%s)", "MODE has no probe"
+                   if "probe" not in cfg.mode else "only uploads were asked for")
+        else:
             if not scoped:
                 run["probe"]["note"] = ("SCOPE_LABELS is empty: nothing is probed"
                                         if scope is None else "no workload matches SCOPE_LABELS")
+                rl.say("Probe: nothing to probe, no workload is in scope.")
             elif not cfg.probe_ports:
                 run["probe"]["note"] = "PROBE_PORTS is empty: nothing is probed"
+                rl.say("Probe: %s.", run["probe"]["note"])
             else:
-                _fill_port_data(pce, scoped, sleep)
+                fetched = _fill_port_data(pce, scoped, sleep)
+                if fetched:
+                    rl.say("Probe: read the listening ports of %d workload(s) from the PCE one "
+                           "by one (the workload list did not carry them)", fetched)
+                plan = []
                 targets, skipped = probe.build_targets(scoped, cfg.probe_ports,
-                                                       cfg.without_port_data)
+                                                       cfg.without_port_data, plan)
                 run["probe"]["targets"] = len(targets)
                 run["probe"]["skipped"] = {k: v for k, v in skipped.items() if v}
                 owner = {(t["ip"], t["port"]): t["href"] for t in targets}
-                app.log.info("Probing %d target(s) on %d workload(s), at most %d per second",
-                             len(targets), len({t["href"] for t in targets}), cfg.probe_rate)
+                not_probed = ", ".join("%d %s" % (v, k.replace("_", " "))
+                                       for k, v in run["probe"]["skipped"].items())
+                rl.say("Probe plan: %d target(s) on %d of %d in-scope workload(s)%s",
+                       len(targets), len({t["href"] for t in targets}), len(scoped),
+                       "; not probed: " + not_probed if not_probed else "")
+                for entry in plan:
+                    rl.detail(explain.plan(entry, cfg.probe_ports))
+                rl.say("Probing %d target(s), at most %d per second, %d s timeout each",
+                       len(targets), cfg.probe_rate, cfg.probe_timeout)
                 reports, errors = probe.run_probe(targets, cfg.probe_rate, cfg.probe_timeout,
                                                   cfg.policy, workdir, app.log, runner, sleep)
                 results = _results_by_target(reports)
@@ -232,6 +280,8 @@ def run_cycle(pce, cfg, trigger="schedule", sources=None, now=None,
                 again = [dict(t, sni=None) for t in targets if t["sni"]
                          and results.get((t["ip"], t["port"]), {}).get("status") == "error"]
                 if again:
+                    rl.say("Probing %d target(s) again without a server name: they answered "
+                           "the first probe with an error", len(again))
                     more, more_errors = probe.run_probe(again, cfg.probe_rate, cfg.probe_timeout,
                                                         cfg.policy, workdir, app.log, runner, sleep)
                     results.update(_results_by_target(more))
@@ -240,6 +290,11 @@ def run_cycle(pce, cfg, trigger="schedule", sources=None, now=None,
                 run["warnings"] += errors[:20]
                 findings, gone, run["probe"]["ports"] = normalize.from_probe_report(
                     {"results": list(results.values())})
+                found = {(f["ip"], f["port"]): f for f in findings}
+                for t in targets:
+                    key = (t["ip"], t["port"])
+                    rl.detail(explain.target_result(t, explain.name_of(by_href[t["href"]]),
+                                                    results.get(key), found.get(key)))
                 for f in findings:
                     href = owner.get((f["ip"], f["port"]))
                     if href:
@@ -256,11 +311,22 @@ def run_cycle(pce, cfg, trigger="schedule", sources=None, now=None,
                      "message": str(r.get("error_message") or "")[:120]}
                     for key, r in results.items()
                     if key in owner and r.get("status") not in ("open", "closed")][:200]
+                counts = run["probe"]["ports"]
+                rl.say("Probe result: %d target(s): %s; %d finding(s) that can be rated",
+                       len(targets), ", ".join("%d %s" % (counts[k], k) for k in sorted(counts))
+                       or "no result", run["probe"]["findings"])
+                if targets and not counts.get("open") and not counts.get("closed"):
+                    rl.problem("No target answered. Probes are sent from the machine that runs "
+                               "Plugger: check that it can reach the workload addresses on "
+                               "these ports (routing, firewalls, Illumio policy).")
 
         # -- ingest --------------------------------------------------------
         if "ingest" in sources:
             by_ip, by_name = build_indexes(workloads)
-            for item in ingest.pending(cfg.upload_dir):
+            waiting = ingest.pending(cfg.upload_dir)
+            if not waiting:
+                rl.say("Uploads: no file is waiting")
+            for item in waiting:
                 findings, seen_clients, error = ingest.load_file(item["path"], workdir, runner)
                 try:
                     os.remove(item["path"])        # consumed, whatever came out of it
@@ -269,12 +335,18 @@ def run_cycle(pce, cfg, trigger="schedule", sources=None, now=None,
                 matched = 0
                 for f in findings:
                     href, why = match_workload(f, by_ip, by_name)
+                    where = "%s %s/%d %s" % (f["ip"], f["transport"], f["port"], f["protocol"])
                     if href is None:
                         unmatched.append(dict(f, reason=why, file=item["name"]))
+                        rl.detail("%s: %s: not used, %s", item["name"], where, why)
                     elif href not in scoped_hrefs:
                         out_of_scope.append(dict(f, hostname=by_href[href].get("hostname", ""),
                                                  file=item["name"]))
+                        rl.detail("%s: %s: not used, workload %s is outside SCOPE_LABELS",
+                                  item["name"], where, explain.name_of(by_href[href]))
                     else:
+                        rl.detail("%s: %s: key exchange %s, belongs to %s", item["name"], where,
+                                  f["kex_status"], explain.name_of(by_href[href]))
                         fresh.setdefault(href, []).append(f)
                         matched += 1
                 for c in seen_clients:
@@ -285,8 +357,12 @@ def run_cycle(pce, cfg, trigger="schedule", sources=None, now=None,
                                                "findings": len(findings), "matched": matched,
                                                "error": error or ""})
                 run["ingest"]["findings"] += len(findings)
+                rl.say("Upload %s (%d bytes): %d finding(s), %d of them for workloads in scope",
+                       item["name"], item["size"], len(findings), matched)
                 if error:
                     run["warnings"].append("%s: %s" % (item["name"], error))
+        else:
+            rl.say("Uploads: not part of this run (MODE has no ingest)")
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
 
@@ -323,8 +399,22 @@ def run_cycle(pce, cfg, trigger="schedule", sources=None, now=None,
     run["writes"]["planned"] = len(ready)
     over_cap = len(ready) > cfg.max_changes
 
+    if scoped:
+        silent = sum(1 for r in rows if r["action"] == "none")
+        rl.say("Decisions: %d in-scope workload(s) have findings; %d have none and keep "
+               "whatever %s label they have", len(rows) - silent, silent, cfg.label_key)
+        for row in rows:
+            line = explain.decision(row, cfg.label_key, cfg.dry_run)
+            if line:
+                rl.detail(line)
+
     # -- write ---------------------------------------------------------------
     if cfg.dry_run:
+        if ready:
+            rl.say("Dry run: %d label change(s) planned, nothing written. DRY_RUN=false "
+                   "writes them.", len(ready))
+        else:
+            rl.say("Dry run: no label change is planned.")
         if over_cap:
             run["warnings"].append(
                 "%d workloads would change, more than MAX_LABEL_CHANGES=%d: a real run would "
@@ -335,6 +425,8 @@ def run_cycle(pce, cfg, trigger="schedule", sources=None, now=None,
                 pce, cfg.label_key, cfg.label_key.upper())
             value_hrefs, created = pce_api.ensure_labels(pce, cfg.label_key, labels)
             run["writes"]["labels_created"] = created
+            rl.say("Label dimension %s: %s%s", cfg.label_key, run["writes"]["dimension"],
+                   "; label values created: " + ", ".join(created) if created else "")
             if over_cap:
                 run["writes"]["aborted"] = (
                     "%d workloads would change, more than MAX_LABEL_CHANGES=%d: nothing was "
@@ -347,7 +439,6 @@ def run_cycle(pce, cfg, trigger="schedule", sources=None, now=None,
                             pce, row["href"], cfg.label_key, value_hrefs[row["observed"]], labels)
                     except pce_api.LabelIntegrityError as e:
                         run["errors"].append("%s Writing stopped." % e)
-                        app.log.error("Label integrity check failed, writing stopped: %s", e)
                         break
                     except pce_api.PCEError as e:
                         run["writes"]["failed"] += 1
@@ -363,8 +454,8 @@ def run_cycle(pce, cfg, trigger="schedule", sources=None, now=None,
                         "findings": [{k: s[k] for k in ("port", "transport", "protocol",
                                                         "kex_status", "source", "timestamp")}
                                      for s in row["services"]]})
-                    app.log.info("Label %s: %s -> %s on %s (%s)", cfg.label_key, old,
-                                 row["observed"], row["hostname"], row["href"])
+                    rl.say("Wrote %s=%s on %s (was %s; %s)", cfg.label_key, row["observed"],
+                           row["hostname"], old or "not set", row["href"])
                     row["written"], row["previous"], row["current"] = True, old, row["observed"]
                     run["writes"]["written"] += 1
         except pce_api.PCEError as e:
@@ -473,8 +564,6 @@ def _run(trigger, sources=None):
                 _view = view
             else:
                 _view = dict(_view, run=view["run"])   # keep the last good tables, show the error
-            for e in view["run"]["errors"]:
-                app.log.error("Run: %s", e)
         except Exception as e:  # noqa: BLE001 — the scheduler must survive any run
             app.log.exception("Run failed")
             _status["retry_at"] = time.time() + RETRY_AFTER_FAILURE
@@ -489,6 +578,13 @@ def _scheduler():
     saved = st.load_json(CFG.view_path)
     if isinstance(saved, dict) and saved.get("run"):
         _view = dict(saved, config=public_config(CFG))
+    last = st.load(CFG.state_path).get("last_run")
+    if last and not due(st.load(CFG.state_path), CFG, time.time()):
+        # A restart alone starts no run: say so, or the log looks as if nothing works.
+        app.log.info("No run is due: the last one finished %s and the settings are unchanged. "
+                     "The next is due %s. Run now in the dashboard starts one earlier.",
+                     last.get("finished", "?"),
+                     st.utc(last.get("finished_ts", 0) + CFG.interval))
     while True:
         if _requested:
             trigger, sources = _requested.pop(0)
@@ -514,6 +610,11 @@ def api_state(request):
 @app.api("GET", "/api/writelog")
 def api_writelog(request):
     return st.read_writelog(CFG.writelog_path)
+
+
+@app.api("GET", "/api/runlog")
+def api_runlog(request):
+    return runlog.latest(CFG.runlog_dir)
 
 
 @app.api("POST", "/api/run")
@@ -550,8 +651,13 @@ def dashboard():
 
 if __name__ == "__main__":
     app.max_body_bytes = CFG.max_upload
-    app.log.info("pqc-scout: dry_run=%s mode=%s scope=%r label=%s", CFG.dry_run,
-                 ",".join(sorted(CFG.mode)), CFG.scope_text, CFG.label_key)
+    app.log.info("pqc-scout %s", VERSION)
+    app.log.info(explain.settings(CFG))
+    app.log.info(explain.dry_run(CFG))
+    if not CFG.scope_text:
+        app.log.warning("SCOPE_LABELS is empty: no workload is in scope, so a run probes and "
+                        "labels nothing. Set it to label pairs such as env=prod, or to * for "
+                        "every workload.")
     if not os.access(CFG.data_dir, os.W_OK):
         app.log.error("%s is not writable by uid %d: findings, uploads and the write log "
                       "cannot be stored", CFG.data_dir, os.getuid())

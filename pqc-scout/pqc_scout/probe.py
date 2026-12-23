@@ -73,24 +73,35 @@ def sni_for(workload):
         return name
 
 
-def build_targets(workloads, allow_ports, without_port_data=False):
+def build_targets(workloads, allow_ports, without_port_data=False, plan=None):
     """Probe targets for in-scope workloads: one per listening port in the allowlist.
 
     Returns (targets, skipped). A target is {href, ip, port, transport, sni}. A workload
     is probed on its first usable address. Two workloads sharing that address cannot be
     told apart from a probe result, so neither is probed.
+
+    plan, if given, is a list that receives one entry per workload for the run log:
+    {workload, ip, ports, skip, listening}. skip is the reason it is not probed, or None.
     """
     skipped = {"no_address": 0, "no_port_data": 0, "no_allowed_port": 0, "ambiguous_address": 0}
     per_workload, owners = [], {}
+    entries = {}
+
+    def note(w, ip, ports, skip, listening=None):
+        entries[id(w)] = {"workload": w, "ip": ip, "ports": ports, "skip": skip,
+                          "listening": sorted(listening or [], key=lambda x: (x[1], x[0]))}
+
     for w in workloads:
         addrs = workload_addresses(w)
         if not addrs:
             skipped["no_address"] += 1
+            note(w, "", [], "no_address")
             continue
         listening = listening_ports(w)
         if listening is None or (not listening and not w.get("managed", True)):
             if not without_port_data:
                 skipped["no_port_data"] += 1
+                note(w, addrs[0], [], "no_port_data")
                 continue
             ports = list(allow_ports)
         else:
@@ -98,6 +109,7 @@ def build_targets(workloads, allow_ports, without_port_data=False):
                      if (("udp" if p in IKE_PORTS else "tcp"), p) in listening]
         if not ports:
             skipped["no_allowed_port"] += 1
+            note(w, addrs[0], [], "no_allowed_port", listening)
             continue
         owners.setdefault(addrs[0], []).append(w.get("href"))
         per_workload.append((w, addrs[0], ports))
@@ -106,11 +118,15 @@ def build_targets(workloads, allow_ports, without_port_data=False):
     for w, ip, ports in per_workload:
         if len(owners[ip]) > 1:
             skipped["ambiguous_address"] += 1
+            note(w, ip, [], "ambiguous_address")
             continue
         sni = sni_for(w)
+        note(w, ip, ports, None)
         for port in ports:
             targets.append({"href": w.get("href"), "ip": ip, "port": port,
                             "transport": "udp" if port in IKE_PORTS else "tcp", "sni": sni})
+    if plan is not None:
+        plan.extend(entries[id(w)] for w in workloads)
     return targets, skipped
 
 

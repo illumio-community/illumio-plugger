@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 
 import main  # noqa: E402  (the scheduler and app.run() only start under __main__)
-from pqc_scout import aggregate, ingest, state  # noqa: E402
+from pqc_scout import aggregate, ingest, runlog, state  # noqa: E402
 from fakes import FakePCE, FakeSniffer  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures")
@@ -323,3 +323,103 @@ def test_view_survives_a_restart(tmp_path, reports):
     c = cfg(tmp_path, SCOPE_LABELS="env=prod")
     view = run(pce, c, FakeSniffer(ANSWERS))
     assert state.load_json(c.view_path)["diff"] == view["diff"]
+
+
+# -- the run log -------------------------------------------------------------
+
+def run_log(tmp_path):
+    return runlog.latest(os.path.join(str(tmp_path), "runs"))["text"]
+
+
+def test_run_log_says_why_an_empty_scope_does_nothing(tmp_path, reports):
+    pce, *_ = estate()
+    view = run(pce, cfg(tmp_path), FakeSniffer(ANSWERS))
+    text = run_log(tmp_path)
+    assert view["run"]["log"].startswith("run-")
+    assert "Dry run is on: this run writes nothing to the PCE" in text
+    assert "3 workload(s) (3 managed, 0 unmanaged)" in text
+    assert "SCOPE_LABELS is empty, so no workload is in scope" in text
+    assert "or to * for every workload" in text
+    assert "Run finished in" in text
+
+
+def test_run_log_names_the_values_in_use_when_the_scope_matches_nothing(tmp_path, reports):
+    pce, *_ = estate()
+    run(pce, cfg(tmp_path, SCOPE_LABELS="env=prdo"), FakeSniffer(ANSWERS))
+    text = run_log(tmp_path)
+    assert "SCOPE_LABELS env=prdo matches 0 of 3 workload(s)" in text
+    assert "No workload has env=prdo. Values in use for env: dev, prod" in text
+
+    run(pce, cfg(tmp_path, SCOPE_LABELS="evn=prod"), FakeSniffer(ANSWERS), now=2000.0)
+    assert "No workload has a label with key 'evn'. Label keys in use: app, env, loc, role" \
+        in run_log(tmp_path)
+
+    run(pce, cfg(tmp_path, SCOPE_LABELS="env=dev,role=db"), FakeSniffer(ANSWERS), now=3000.0)
+    assert "no workload matches all of them" in run_log(tmp_path)
+
+
+def test_run_log_lists_what_is_probed_what_answers_and_what_follows(tmp_path, reports):
+    pce, web, db, dev = estate()
+    prod = {"role": "web", "app": "shop", "env": "prod", "loc": "fra"}
+    pce.workload("cam01", "10.0.0.8", prod, ports=None, managed=False)
+    pce.workload("old01", "10.0.0.9", prod, ports=((6, 80),))
+    run(pce, cfg(tmp_path, SCOPE_LABELS="env=prod"),
+        FakeSniffer({("10.0.0.5", 443): "hybrid", ("10.0.0.5", 22): "classical"}))
+    text = run_log(tmp_path)
+    for line in (
+        "SCOPE_LABELS env=prod matches 4 of 5 workload(s)",
+        "Probe plan: 3 target(s) on 2 of 4 in-scope workload(s); not probed: 1 no port data, 1 no allowed port",
+        "web01 (10.0.0.5): probe tcp/22, tcp/443",
+        "cam01 (10.0.0.8, unmanaged): not probed: the PCE has no listening-port data for it. "
+        "Unmanaged workloads report none. PROBE_WITHOUT_PORT_DATA=true",
+        "old01 (10.0.0.9): not probed: it listens on none of PROBE_PORTS "
+        "(PROBE_PORTS=22,443,500,4500,8443; it listens on tcp/80)",
+        "web01 10.0.0.5 tcp/443: open, TLS, key exchange hybrid",
+        "web01 10.0.0.5 tcp/22: open, SSH, key exchange classical",
+        "db01 10.0.0.6 tcp/443: timeout",
+        "Probe result: 3 target(s): 2 open, 1 timeout; 2 finding(s) that can be rated",
+        "Decisions: 1 in-scope workload(s) have findings; 3 have none",
+        "web01: observed classical (the weakest of tcp/22 SSH classical, tcp/443 TLS hybrid); pqc label is not set: "
+        "would set it to classical (dry run, nothing written)",
+        "Dry run: 1 label change(s) planned, nothing written",
+    ):
+        assert line in text, line
+    assert "dev01" not in text                      # out of scope: never looked at
+
+
+def test_run_log_points_at_reachability_when_no_target_answers(tmp_path, reports):
+    pce, *_ = estate()
+    run(pce, cfg(tmp_path, SCOPE_LABELS="*"), FakeSniffer({}))
+    text = run_log(tmp_path)
+    assert "Probe result: 4 target(s): 4 timeout" in text
+    assert "No target answered. Probes are sent from the machine that runs Plugger" in text
+
+
+def test_summary_log_leaves_out_the_lines_per_workload_and_target(tmp_path, reports):
+    pce, *_ = estate()
+    run(pce, cfg(tmp_path, SCOPE_LABELS="env=prod", DETAILED_LOG="false"), FakeSniffer(ANSWERS))
+    text = run_log(tmp_path)
+    assert "Probe plan: 3 target(s)" in text and "Probe result: 3 target(s): 3 open" in text
+    assert "10.0.0.5 tcp/443" not in text and "web01:" not in text
+
+
+def test_a_real_run_logs_every_label_it_writes(tmp_path, reports):
+    pce, web, db, dev = estate()
+    run(pce, cfg(tmp_path, SCOPE_LABELS="env=prod", DRY_RUN="false"), FakeSniffer(ANSWERS))
+    text = run_log(tmp_path)
+    assert "Dry run is off: this run writes the pqc label" in text
+    assert "Label dimension pqc: created; label values created:" in text
+    assert "Wrote pqc=classical on web01 (was not set; %s)" % web in text
+    assert "Wrote pqc=pq on db01 (was not set; %s)" % db in text
+    assert "2 label change(s) due, 2 written" in text
+
+
+def test_a_run_that_cannot_reach_the_pce_is_logged_too(tmp_path, reports):
+    class Down(FakePCE):
+        def get(self, path, params=None, **kwargs):
+            raise RuntimeError("connection refused")
+    view = run(Down(), cfg(tmp_path, SCOPE_LABELS="*"), FakeSniffer(ANSWERS))
+    text = run_log(tmp_path)
+    assert not view["run"]["ok"]
+    assert "Error: GET /labels failed" in text and "connection refused" in text
+    assert "The run did not complete. It is tried again in 10 minutes." in text

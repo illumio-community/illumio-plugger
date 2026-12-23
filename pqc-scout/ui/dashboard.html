@@ -87,6 +87,20 @@ html:not(.dark) .note.err { color:#b91c1c; } html:not(.dark) .note.warn { color:
   </div>
 
   <section class="bg-dark-800 rounded-xl border border-gray-700 p-5 mb-6">
+    <div class="flex items-center justify-between mb-3">
+      <div>
+        <h2 class="text-lg font-semibold text-white">Run log</h2>
+        <p class="text-sm text-gray-400">What the last run looked at and what it did, line by line. It names hostnames and addresses: do not post it publicly.</p>
+      </div>
+      <div class="flex gap-2">
+        <button class="btn" id="btn-runlog-show">Show</button>
+        <button class="btn" id="btn-runlog">Download</button>
+      </div>
+    </div>
+    <pre id="runlog-text" class="hidden mono text-xs text-gray-300 overflow-auto" style="max-height:28rem; white-space:pre-wrap"></pre>
+  </section>
+
+  <section class="bg-dark-800 rounded-xl border border-gray-700 p-5 mb-6">
     <h2 class="text-lg font-semibold text-white mb-1">Unmatched findings</h2>
     <p class="text-sm text-gray-400 mb-3">Findings from uploads that belong to no workload, or to one outside SCOPE_LABELS. They are never labelled.</p>
     <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr>
@@ -365,6 +379,31 @@ $('btn-log').addEventListener('click', async function () {
   var blob = new Blob([rows.map(function (r) { return JSON.stringify(r); }).join('\n') + '\n'], { type: 'application/x-ndjson' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'pqc-scout-writelog.jsonl';
+  document.body.appendChild(a); a.click(); a.remove();
+});
+
+// The run log can be long: it is fetched when asked for, not with every refresh.
+var RUNLOG_SHOWN = 1500;
+async function loadRunLog() {
+  try { return await (await fetch('api/runlog')).json(); } catch (e) { return { name: '', text: '' }; }
+}
+function showRunLog(text) {
+  var pre = $('runlog-text');
+  pre.textContent = text;
+  pre.classList.remove('hidden');
+}
+$('btn-runlog-show').addEventListener('click', async function () {
+  var log = await loadRunLog();
+  if (!log.text) { showRunLog('No run has been logged yet. Start one with Run now.'); return; }
+  var lines = log.text.replace(/\n$/, '').split('\n');
+  var more = lines.length - RUNLOG_SHOWN;
+  showRunLog(lines.slice(0, RUNLOG_SHOWN).join('\n') + (more > 0 ? '\n(' + more + ' more lines are in the download)' : ''));
+});
+$('btn-runlog').addEventListener('click', async function () {
+  var log = await loadRunLog();
+  if (!log.text) { showRunLog('No run has been logged yet. Start one with Run now.'); return; }
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([log.text], { type: 'text/plain' })); a.download = 'pqc-scout-' + log.name;
   document.body.appendChild(a); a.click(); a.remove();
 });
 

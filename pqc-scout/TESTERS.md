@@ -20,8 +20,14 @@ No Vulnerability Maps license is needed.
    plugger install pqc-scout
    ```
 
-2. Set `SCOPE_LABELS` to a handful of test workloads, for example `env=test,app=payments`. Leave `DRY_RUN` on.
+2. Set `SCOPE_LABELS` to a handful of test workloads, for example `env=test,app=payments`. Leave `DRY_RUN` on. Either open the plugin's page in the Plugger dashboard, change the value under Configuration and press Save & Restart, or run (Plugger 0.15.14 or later):
+
+   ```bash
+   plugger config pqc-scout SCOPE_LABELS='env=test,app=payments' --restart
+   ```
+
 3. Press **Run now** and read the planned label changes. This is a dry run: nothing is written to the PCE.
+   **Run log** in the same dashboard says line by line what the run looked at: which workloads were in scope, which ports were probed or why not, what each probe returned, and which label would follow. If nothing happens, the reason is in there.
 4. Cannot probe? Upload a pcap or a quantum-sniffer capture in the dashboard and press **Process uploads now**.
 5. If the plan looks right and you may relabel those workloads, set `DRY_RUN` to `false` and run once more. The plugin creates the `pqc` dimension and its five values, then writes the labels.
 
@@ -48,6 +54,8 @@ Errors or surprises:
 ```
 
 Please leave hostnames, addresses and anything else you would not post publicly out of the report.
+
+The run log (**Run log**, then **Download** in the plugin dashboard) answers most of our follow-up questions, but it names hostnames and addresses. Do not attach it to a public issue as it is: send it to us directly, or replace the names first.
 
 ## Not verified on a live PCE yet
 

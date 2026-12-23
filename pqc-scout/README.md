@@ -29,8 +29,13 @@ Open the dashboard at `/plugins/pqc-scout/ui/` on the Plugger dashboard.
 
 ## First run, step by step
 
-1. Set `SCOPE_LABELS` to a small set of workloads, for example `env=test,app=payments`. Leave `DRY_RUN` on.
-2. Press **Run now**. The dashboard shows the status per workload and the planned label changes. Nothing has been written.
+1. Set `SCOPE_LABELS` to a small set of workloads, for example `env=test,app=payments`. Leave `DRY_RUN` on. Do it on the plugin's page in the Plugger dashboard (Configuration, then Save & Restart), or from the command line with Plugger 0.15.14 or later:
+
+   ```bash
+   plugger config pqc-scout SCOPE_LABELS='env=test,app=payments' --restart
+   ```
+
+2. Press **Run now**. The dashboard shows the status per workload and the planned label changes. Nothing has been written. The **Run log** section says line by line what the run looked at and why.
 3. Check the plan. Look at "No answer" under *Last run*: a timeout usually means the Plugger host is not allowed to reach that port.
 4. Set `DRY_RUN` to `false`. The next run creates the `pqc` label dimension and its five values if they are missing, and writes the labels.
 5. Widen the scope when you are satisfied.
@@ -78,6 +83,7 @@ PCE credentials come from Plugger and are not listed here.
 | `POLL_INTERVAL` | `604800` | Seconds between runs (one week) |
 | `FINDING_TTL_DAYS` | `30` | How long a finding counts when the service is not observed again |
 | `MAX_UPLOAD_MB` | `50` | Size limit for one uploaded file |
+| `DETAILED_LOG` | `true` | One log line per workload and per probe target. `false` logs only the summary of each run |
 | `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS verification for the PCE connection |
 
 A restart alone does not start a probe run. A run starts when one is due by `POLL_INTERVAL`, when the configuration changed, or when you press **Run now**.
@@ -92,6 +98,27 @@ A restart alone does not start a probe run. A run starts when one is due by `POL
 6. Aggregate to one status per workload and compare with the label it carries.
 7. In dry run, show the plan. Otherwise write the labels.
 8. Store the state, update the dashboard, publish a report to the Plugger outputs.
+
+## The run log
+
+Every run writes down what it looked at and what it did:
+
+- the settings in effect, and whether it is a dry run
+- how many workloads the PCE returned and how many `SCOPE_LABELS` selected. If it selected none, the log says which label values are in use
+- per in-scope workload: the ports it probes, or why it is not probed (no address, no listening-port data, none of `PROBE_PORTS`, address shared with another workload)
+- per probe target: what came back (open with protocol and key-exchange status, closed, timeout, error)
+- per uploaded file: how many findings it held and how many belong to workloads in scope
+- per workload with findings: the observed status, the label it carries, and what follows (set, change, wait for another run, nothing)
+- every label written, and every warning and error
+
+Where to read it:
+
+- **Run log** in the plugin dashboard: **Show** displays the last run, **Download** saves it as a text file. The last 10 runs are kept under `/data/runs`, so the log is still there after a restart.
+- `plugger logs pqc-scout`, or the Logs view of the Plugger dashboard: the same lines, for the runs since the container started.
+
+The run log names hostnames and addresses. Do not post it in a public place.
+
+On a large estate the per-workload and per-target lines add up; `DETAILED_LOG=false` leaves them out and keeps the summary lines. A detailed log is capped at 100,000 lines per run.
 
 ## Safety
 
@@ -110,6 +137,7 @@ A restart alone does not start a probe run. A run starts when one is due by `POL
 | `POST /api/run` | Start a run now. `?source=ingest` reads the uploads only and probes nothing |
 | `POST /api/upload?filename=NAME` | Upload a capture log, probe report or pcap as the request body |
 | `GET /api/writelog` | The full write log |
+| `GET /api/runlog` | The run log of the last run: `{"name", "text"}` |
 
 ```bash
 curl -X POST --data-binary @capture.jsonl \
@@ -128,7 +156,10 @@ curl -X POST --data-binary @capture.jsonl \
 
 | What you see | Likely cause |
 |---|---|
+| Nothing happens after a restart | A restart alone starts no run: the log says "No run is due" and when the next one is. Press **Run now** |
 | "SCOPE_LABELS is empty: nothing is probed" | The default. Set a scope |
+| "SCOPE_LABELS ... matches 0 of N workload(s)" | No workload carries those labels. The run log lists the values in use for each key you asked for |
+| A workload is "not probed" | The run log gives the reason per workload. Unmanaged workloads need `PROBE_WITHOUT_PORT_DATA=true` |
 | Every probe times out | The Plugger host cannot reach the workloads: routing, a firewall, or Illumio enforcement |
 | "cannot read label dimensions" | The PCE is older than 22.5, or the API key has no access to label dimensions |
 | "cannot create label dimension" | The API key may not create label dimensions. Create `pqc` once in the PCE console, or use a key that can |

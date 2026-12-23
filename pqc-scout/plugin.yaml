@@ -1,6 +1,6 @@
 apiVersion: plugger/v1
 name: pqc-scout
-version: 0.1.0
+version: 0.1.1
 image: plugger-pqc-scout:latest
 access: readwrite
 
@@ -50,6 +50,9 @@ env:
   - name: MAX_UPLOAD_MB
     required: false
     default: "50"
+  - name: DETAILED_LOG
+    required: false
+    default: "true"
   - name: PCE_TLS_SKIP_VERIFY
     required: false
     default: "true"
