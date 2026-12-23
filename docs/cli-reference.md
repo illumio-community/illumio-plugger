@@ -202,6 +202,40 @@ Displays: plugin info, container state, ports, volumes, environment variables, m
 
 ---
 
+### `plugger config`
+
+Show or change the settings of an installed plugin.
+
+```bash
+plugger config <name>                       # list the settings
+plugger config <name> KEY=VALUE [KEY=VALUE ...]
+plugger config <name> --unset KEY
+```
+
+**Flags:**
+
+| Flag | Description |
+|------|-------------|
+| `--unset KEY` | Put a setting back to its default (repeatable) |
+| `--restart` | Restart the plugin afterwards if it is running |
+
+**Examples:**
+
+```bash
+plugger config pqc-scout                           # NAME / VALUE / SOURCE table, secrets masked
+plugger config pqc-scout SCOPE_LABELS='env=prod'   # saved; applies at the next restart
+plugger config pqc-scout PROBE_RATE=5 --restart    # saved and applied now
+plugger config pqc-scout --unset SCOPE_LABELS      # back to the default
+```
+
+Values are checked against what the plugin declares (`int`, `bool`, a validation pattern, required). If one value is wrong, nothing is saved.
+
+A running plugin keeps its old settings until it is restarted (`--restart`, or `plugger restart <name>` later). Cron and event plugins use the new settings on their next run.
+
+A name the plugin does not declare is kept as an extra environment variable for the container, as with `plugger install -e`. Saving the plugin's settings in the dashboard drops such extra variables.
+
+---
+
 ### `plugger logs`
 
 View logs from a plugin container.

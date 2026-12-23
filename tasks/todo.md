@@ -147,3 +147,20 @@ Found while Alex set `SCOPE_LABELS=*` for pqc-scout and the container still star
 - [x] Released v0.15.13 (2026-12-22); local daemon restarted on it, pqc-scout settings kept, policy-diff back up
 - [x] CI: stale-workloads tests had a fixed date (2026-12-14) and began failing once the real date passed the stale
       threshold; they now use the real clock (dc78b58)
+
+## `plugger config`: change a plugin setting after install (2026-12-23)
+Until now a setting could only be changed in the dashboard, or with `-e` at install time.
+- [x] `plugin.Settings()` (declared settings: metadata config first, then manifest env) and `plugin.ChangeSettings`
+      (validate everything, then apply: int / bool / regex / required; names the plugin does not declare are kept as extra env)
+- [x] `plugger config <plugin>` lists the settings (secrets masked); `plugger config <plugin> KEY=VALUE ...` sets them;
+      `--unset KEY` goes back to the default; `--restart` restarts a running daemon plugin
+- [x] Tests: plugin package (settings, validation, nothing applied on error), cli (list, set, unset, bad input)
+- [x] e2e on the throwaway instance: change with the daemon running, with and without `--restart`
+- [x] docs/cli-reference.md, README command list
+- Review: `go test -race ./...` green (plugin 5 tests, cli 5). e2e (own config, data dir, network; port 18811): a change
+  without `--restart` is saved and the container keeps running; with `--restart` the new container has the values;
+  `--unset` returns to the default; an extra variable reaches the container; a bad value saves nothing.
+- Seen in the e2e, not new: with the daemon running, a restart from the CLI starts the plugin twice. The CLI starts a
+  container, the daemon scheduler then sees the old one exit and replaces the CLI's a few seconds later (logged as a crash
+  restart). `plugger restart` and the dashboard's Restart button do the same. End state is correct. Not fixed here.
+- Not released yet: no portal changelog card until the next tag.

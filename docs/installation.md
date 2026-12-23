@@ -246,6 +246,12 @@ plugger install ./plugin.yaml \
   -e MY_SECRET=s3cr3t
 ```
 
+To change a setting after install, use `plugger config`:
+
+```bash
+plugger config my-plugin MY_SETTING=other-value --restart
+```
+
 ## Networking
 
 Plugger creates a dedicated Docker bridge network (`plugger-net` by default) for all plugin containers. Plugins can reach:

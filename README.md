@@ -136,6 +136,7 @@ plugger search monitoring               # Filter by keyword
 plugger install pce-health-monitor      # Install from registry
 plugger outdated                        # Check for updates
 plugger upgrade traffic-reporter        # Pull latest, restart
+plugger config traffic-reporter POLL_INTERVAL=7200 --restart      # Change a setting
 plugger repo add myco https://internal.example.com/registry.json  # Custom registry
 ```
 
