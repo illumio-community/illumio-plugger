@@ -188,4 +188,4 @@ the store when its container ends.
   later crash is repaired; CLI restart, `config --restart` and dashboard restart each give one new container, which
   stays; dashboard stop / start the same; uninstall stays uninstalled, also across a reload.
 - `plugger upgrade` help no longer warns about a race with the daemon: it is a stop followed by a start, both covered.
-- Still open: tag v0.15.14 (changelog card is in), then restart the local daemon on it.
+- [x] Released v0.15.14 (2026-12-23); local daemon upgraded and restarted on it, all 10 daemon plugins up, pqc-scout settings kept.
