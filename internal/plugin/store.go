@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -15,6 +16,9 @@ type Store struct {
 	path string
 	mu   sync.Mutex
 }
+
+// ErrNotFound is what Get and Delete return for a plugin that is not installed.
+var ErrNotFound = errors.New("not found")
 
 // NewStore creates a store that persists to the given file path.
 func NewStore(dataDir string) *Store {
@@ -125,7 +129,7 @@ func (s *Store) Get(name string) (*Plugin, error) {
 
 	p, ok := plugins[name]
 	if !ok {
-		return nil, fmt.Errorf("plugin %q not found", name)
+		return nil, fmt.Errorf("plugin %q %w", name, ErrNotFound)
 	}
 	return p, nil
 }
@@ -155,7 +159,7 @@ func (s *Store) Delete(name string) error {
 	}
 
 	if _, ok := plugins[name]; !ok {
-		return fmt.Errorf("plugin %q not found", name)
+		return fmt.Errorf("plugin %q %w", name, ErrNotFound)
 	}
 
 	delete(plugins, name)

@@ -152,15 +152,12 @@ func StartPlugin(ctx context.Context, d *Deps, p *plugin.Plugin) error {
 }
 
 // StopPlugin stops a running plugin's container and updates state.
+//
+// The stop is recorded before the container is touched. A running daemon
+// scheduler watches the container and reads the store the moment it ends: that
+// is how it tells a stop from a crash it has to repair.
 func StopPlugin(ctx context.Context, d *Deps, p *plugin.Plugin) error {
-	if p.ContainerID != "" {
-		if err := d.Runtime.Stop(ctx, p.ContainerID, 10*time.Second); err != nil {
-			slog.Warn("error stopping container", "plugin", p.Name, "error", err)
-		}
-		if err := d.Runtime.Remove(ctx, p.ContainerID); err != nil {
-			slog.Warn("error removing container", "plugin", p.Name, "error", err)
-		}
-	}
+	containerID := p.ContainerID
 
 	now := time.Now()
 	p.State = plugin.StateStopped
@@ -171,19 +168,45 @@ func StopPlugin(ctx context.Context, d *Deps, p *plugin.Plugin) error {
 		return fmt.Errorf("updating plugin state: %w", err)
 	}
 
+	if containerID != "" {
+		if err := d.Runtime.Stop(ctx, containerID, 10*time.Second); err != nil {
+			slog.Warn("error stopping container", "plugin", p.Name, "error", err)
+		}
+		if err := d.Runtime.Remove(ctx, containerID); err != nil {
+			slog.Warn("error removing container", "plugin", p.Name, "error", err)
+		}
+	}
+
 	slog.Info("plugin stopped", "name", p.Name)
 	return nil
 }
 
 // RestartPlugin stops then starts a plugin.
+//
+// Like StopPlugin it says what it is about to do in the store first, so a
+// running daemon scheduler waits for the new container instead of starting one
+// of its own.
 func RestartPlugin(ctx context.Context, d *Deps, p *plugin.Plugin) error {
-	if p.State == plugin.StateRunning && p.ContainerID != "" {
+	wasRunning := p.State == plugin.StateRunning && p.ContainerID != ""
+
+	p.State = plugin.StateStarting
+	if err := d.Store.Put(p); err != nil {
+		return fmt.Errorf("updating plugin state: %w", err)
+	}
+
+	if wasRunning {
 		if err := d.Runtime.Stop(ctx, p.ContainerID, 10*time.Second); err != nil {
 			slog.Warn("error stopping container", "plugin", p.Name, "error", err)
 		}
 		_ = d.Runtime.Remove(ctx, p.ContainerID)
 	}
-	return StartPlugin(ctx, d, p)
+	if err := StartPlugin(ctx, d, p); err != nil {
+		p.State = plugin.StateErrored
+		p.LastError = err.Error()
+		_ = d.Store.Put(p)
+		return err
+	}
+	return nil
 }
 
 // generatePCEEventsConfig writes a config.yaml for the pce-events plugin

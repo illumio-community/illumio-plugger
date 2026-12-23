@@ -3,6 +3,7 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 
 	"github.com/illumio/plugger/internal/plugin"
 )
@@ -17,6 +18,14 @@ func freshPlugin(store *plugin.Store, p *plugin.Plugin) *plugin.Plugin {
 		return fresh
 	}
 	return p
+}
+
+// installed reports whether the plugin is still in the store. A scheduler
+// outlives an uninstall, and its snapshot must then neither run nor be written
+// back: that would install the plugin again.
+func installed(store *plugin.Store, name string) bool {
+	_, err := store.Get(name)
+	return !errors.Is(err, plugin.ErrNotFound)
 }
 
 // Scheduler manages the lifecycle of a single plugin.

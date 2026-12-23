@@ -164,3 +164,28 @@ Until now a setting could only be changed in the dashboard, or with `-e` at inst
   container, the daemon scheduler then sees the old one exit and replaces the CLI's a few seconds later (logged as a crash
   restart). `plugger restart` and the dashboard's Restart button do the same. End state is correct. Not fixed here.
 - Not released yet: no portal changelog card until the next tag.
+
+## Daemon supervisor undoes stop / restart / uninstall (2026-12-23)
+Asked: fix the double start on a restart. Baseline on the throwaway instance (daemon running, v0.15.13 code) showed one
+root cause with three faces: the watch loop treats every container exit as a crash.
+- restart (CLI, dashboard, Save & Restart): plugin starts twice, logged as a crash restart
+- stop (CLI, dashboard): plugin is back about 1 s later
+- uninstall (CLI, dashboard): container and store record are back about 1 s later
+Plan: whoever stops, restarts or uninstalls says so in the store before touching the container; the watch loop reads
+the store when its container ends.
+- [x] lifecycle: `StopPlugin` records `stopped` first; `RestartPlugin` records `starting` first and `errored` if the start fails
+- [x] uninstall (CLI + dashboard): delete from the store first, then remove the container; `plugin.ErrNotFound`
+- [x] daemon scheduler: stopped -> wait until someone starts it, then supervise that container; starting -> wait for the
+      new container and adopt it (take over if none arrives); gone -> end; also re-check after the backoff; after
+      max restart attempts wait for a manual start instead of ending supervision; Stop/Start never write back an uninstalled plugin
+- [x] cron / event: no run and no write-back for an uninstalled plugin
+- [x] Tests first (must fail on the current code), then e2e on the throwaway instance: stop, start, restart,
+      `config --restart`, dashboard restart, uninstall, crash after each
+- [x] Release prep v0.15.14: portal changelog card, docs
+- Review: 9 new scheduler tests; 6 of them fail on the code before the fix, one hung (cron ran an uninstalled plugin).
+  `go test -race ./...` green, validators and portal JS check pass.
+- e2e (own config, data dir, network; port 18811), daemon running: CLI stop stays stopped; CLI start is adopted and a
+  later crash is repaired; CLI restart, `config --restart` and dashboard restart each give one new container, which
+  stays; dashboard stop / start the same; uninstall stays uninstalled, also across a reload.
+- `plugger upgrade` help no longer warns about a race with the daemon: it is a stop followed by a start, both covered.
+- Still open: tag v0.15.14 (changelog card is in), then restart the local daemon on it.

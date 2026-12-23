@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -30,6 +31,9 @@ func (c *CronScheduler) Name() string { return c.plugin.Name }
 
 // Start begins the cron schedule.
 func (c *CronScheduler) Start(ctx context.Context) error {
+	if !installed(c.deps.Store, c.plugin.Name) {
+		return fmt.Errorf("plugin %q: %w", c.plugin.Name, plugin.ErrNotFound)
+	}
 	ctx, c.cancel = context.WithCancel(ctx)
 	c.plugin = freshPlugin(c.deps.Store, c.plugin)
 
@@ -73,6 +77,10 @@ func (c *CronScheduler) Stop(ctx context.Context) error {
 }
 
 func (c *CronScheduler) executeRun(ctx context.Context) {
+	if !installed(c.deps.Store, c.plugin.Name) {
+		slog.Info("cron run skipped: plugin was uninstalled", "plugin", c.plugin.Name)
+		return
+	}
 	// Run with the settings as they are stored now, not as they were at daemon start.
 	c.plugin = freshPlugin(c.deps.Store, c.plugin)
 	slog.Info("cron triggered", "plugin", c.plugin.Name)
@@ -111,6 +119,10 @@ func (c *CronScheduler) executeRun(ctx context.Context) {
 
 		// Cleanup container
 		_ = c.deps.Runtime.Remove(ctx, c.plugin.ContainerID)
+	}
+
+	if !installed(c.deps.Store, c.plugin.Name) {
+		return // uninstalled during the run: nothing to write back
 	}
 
 	// Update state back to installed (idle). The outcome goes onto the stored

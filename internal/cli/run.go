@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -292,7 +293,9 @@ func restartSchedulers(ctx context.Context, schedulers map[string]scheduler.Sche
 			if stopErr := sched.Stop(stopCtx); stopErr != nil {
 				slog.Warn("error stopping plugin for reload", "plugin", name, "error", stopErr)
 			}
-			if startErr := sched.Start(ctx); startErr != nil {
+			if startErr := sched.Start(ctx); errors.Is(startErr, plugin.ErrNotFound) {
+				slog.Info("plugin was uninstalled, not restarting it", "plugin", name)
+			} else if startErr != nil {
 				slog.Error("error restarting plugin", "plugin", name, "error", startErr)
 			} else {
 				restarted++

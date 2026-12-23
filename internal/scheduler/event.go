@@ -128,6 +128,10 @@ func (e *EventScheduler) executeEvent(runID int, event json.RawMessage) {
 		return
 	}
 
+	if !installed(e.deps.Store, e.plugin.Name) {
+		slog.Info("event skipped: plugin was uninstalled", "plugin", e.plugin.Name, "run", runID)
+		return
+	}
 	// Run with the settings as they are stored now, not as they were at daemon start.
 	p := freshPlugin(e.deps.Store, e.plugin)
 

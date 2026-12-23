@@ -21,10 +21,7 @@ func newUpgradeCmd() *cobra.Command {
 and metadata from the image, and restart with the new version — preserving your
 env overrides and enabled state.
 
-Use --all to upgrade every plugin that has a newer version in the registry.
-
-If plugger is already running as a daemon, prefer doing this from the dashboard
-so the running scheduler applies it without a race.`,
+Use --all to upgrade every plugin that has a newer version in the registry.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)

@@ -16,19 +16,26 @@ import (
 )
 
 // fakeRuntime keeps containers in memory. A container "runs" until it is
-// stopped or removed, or until the test makes it exit.
+// stopped, or until the test makes it exit.
 type fakeRuntime struct {
 	mu      sync.Mutex
 	nextID  int
 	created []ct.CreateOpts
 	exits   map[string]chan ct.WaitResult
+	byName  map[string]string // container name -> the container that holds it
+	ended   map[string]bool
+	onStop  func() // called when a running container is about to be stopped
 }
 
 // containerID is as long as a real one: the lifecycle code logs a 12-character prefix.
 func containerID(n int) string { return fmt.Sprintf("container-%06d", n) }
 
 func newFakeRuntime() *fakeRuntime {
-	return &fakeRuntime{exits: make(map[string]chan ct.WaitResult)}
+	return &fakeRuntime{
+		exits:  make(map[string]chan ct.WaitResult),
+		byName: make(map[string]string),
+		ended:  make(map[string]bool),
+	}
 }
 
 func (f *fakeRuntime) Create(_ context.Context, opts ct.CreateOpts) (string, error) {
@@ -38,6 +45,7 @@ func (f *fakeRuntime) Create(_ context.Context, opts ct.CreateOpts) (string, err
 	id := containerID(f.nextID)
 	f.created = append(f.created, opts)
 	f.exits[id] = make(chan ct.WaitResult, 1)
+	f.byName[opts.Name] = id
 	return id, nil
 }
 
@@ -51,14 +59,45 @@ func (f *fakeRuntime) Wait(ctx context.Context, id string) (<-chan ct.WaitResult
 	if !ok {
 		return nil, fmt.Errorf("no such container %s", id)
 	}
+	if f.ended[id] && len(ch) == 0 {
+		// Its exit was already collected: like Docker, answer at once.
+		ch = make(chan ct.WaitResult, 1)
+		ch <- ct.WaitResult{StatusCode: 137}
+	}
 	return ch, nil
+}
+
+// Stop ends a running container, given by ID or by name, as docker stop does.
+func (f *fakeRuntime) Stop(_ context.Context, ref string, _ time.Duration) error {
+	f.mu.Lock()
+	id := ref
+	if named, ok := f.byName[ref]; ok {
+		id = named
+	}
+	ch, ok := f.exits[id]
+	running := ok && !f.ended[id]
+	hook := f.onStop
+	f.mu.Unlock()
+	if !running {
+		return nil
+	}
+	if hook != nil {
+		hook()
+	}
+	f.mu.Lock()
+	f.ended[id] = true
+	f.mu.Unlock()
+	ch <- ct.WaitResult{StatusCode: 137}
+	return nil
 }
 
 // exit makes the newest container exit, as a crash would.
 func (f *fakeRuntime) exit(code int64) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.exits[containerID(f.nextID)] <- ct.WaitResult{StatusCode: code}
+	id := containerID(f.nextID)
+	f.ended[id] = true
+	f.exits[id] <- ct.WaitResult{StatusCode: code}
 }
 
 func (f *fakeRuntime) starts() int {
@@ -85,7 +124,6 @@ func (f *fakeRuntime) lastEnv(name string) string {
 
 func (f *fakeRuntime) Pull(context.Context, string) error                { return nil }
 func (f *fakeRuntime) Start(ctx context.Context, _ string) error         { return ctx.Err() }
-func (f *fakeRuntime) Stop(context.Context, string, time.Duration) error { return nil }
 func (f *fakeRuntime) Remove(context.Context, string) error              { return nil }
 func (f *fakeRuntime) EnsureNetwork(ctx context.Context, _ string) error { return ctx.Err() }
 func (f *fakeRuntime) Inspect(_ context.Context, id string) (*ct.ContainerInfo, error) {

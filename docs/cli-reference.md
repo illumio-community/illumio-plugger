@@ -155,6 +155,8 @@ plugger stop <name>
 
 Gracefully stops the container (10s timeout), then removes it.
 
+With `plugger run` active, a stopped plugin stays stopped until you start it again. A reload or a restart of `plugger run` starts every enabled plugin.
+
 ---
 
 ### `plugger restart`
@@ -165,7 +167,7 @@ Restart a plugin container.
 plugger restart <name>
 ```
 
-Stops (if running), then starts with fresh container.
+Stops (if running), then starts with fresh container. With `plugger run` active, the daemon keeps supervising the new container.
 
 ---
 

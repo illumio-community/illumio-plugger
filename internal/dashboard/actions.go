@@ -98,19 +98,20 @@ func (h *Handler) handleUninstallPlugin(w http.ResponseWriter, r *http.Request) 
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 
+	// Out of the store first: the daemon scheduler reads the store when the
+	// container ends, and would start a plugin it still finds there.
+	if err := h.deps.Store.Delete(name); err != nil {
+		h.logger.Error("uninstalling plugin", "name", name, "error", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
 	// Stop and remove container
 	_ = h.deps.Runtime.Stop(ctx, p.ContainerName(), 10*time.Second)
 	_ = h.deps.Runtime.Remove(ctx, p.ContainerName())
 	if p.ContainerID != "" {
 		_ = h.deps.Runtime.Stop(ctx, p.ContainerID, 10*time.Second)
 		_ = h.deps.Runtime.Remove(ctx, p.ContainerID)
-	}
-
-	// Remove from store
-	if err := h.deps.Store.Delete(name); err != nil {
-		h.logger.Error("uninstalling plugin", "name", name, "error", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
 	}
 
 	h.logger.Info("plugin uninstalled via dashboard", "name", name)
