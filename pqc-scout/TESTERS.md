@@ -68,7 +68,7 @@ The run log (**Run log**, then **Download** in the plugin dashboard) answers mos
 
 - Out of the box the plugin probes nothing and writes nothing. Probing starts when you set a scope; writing starts when you turn dry run off.
 - It writes only the `pqc` dimension. Every write sends the workload's full label set with one entry swapped, then reads it back; if any other label differs, writing stops.
-- A run that would relabel more than `MAX_LABEL_CHANGES` workloads (default 200) writes nothing.
+- A run that would relabel more than `MAX_LABEL_CHANGES` workloads (default 5000) writes nothing at all, not the first 5000. For a test, set it just above the number of workloads you expect to label.
 - Every write is logged with the previous value. The log downloads from the dashboard; to undo a run, set each workload's `pqc` label back to the `old` value of its line.
 
 To remove the plugin afterwards: `plugger uninstall pqc-scout`. Labels it wrote stay on the workloads until you remove them in the PCE.

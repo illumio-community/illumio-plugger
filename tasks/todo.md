@@ -203,3 +203,11 @@ A tester could not tell from the log what a run did (it logged only start-up and
   scope that matches nothing, so no probe was sent): inventory line, scope hint with the label values in use, run log file,
   `/api/runlog` and the dashboard section all there. Probe and decision lines are covered by tests only.
 - The run log names hostnames and addresses: README, TESTERS.md and the dashboard say not to post it publicly.
+
+## pqc-scout 0.1.2: change cap default 5000 and documented (2026-12-23)
+- [x] `MAX_LABEL_CHANGES` default 200 -> 5000 (main.py, plugin.yaml, metadata.yaml)
+- [x] README "The change cap": all or nothing, what counts, dimension and values are created first, not retried in parts;
+      TESTERS.md and the portal docs follow; changelog line
+- [x] Test for the default, exactly-at-the-cap and one-over; 69 pass in the image
+- Note: an install whose settings were saved in the dashboard has the old 200 stored as a setting and keeps it.
+  For installs without that, the new default changes the settings fingerprint, so one run starts right after the upgrade.

@@ -207,8 +207,8 @@
     },
     {
       "name": "pqc-scout",
-      "version": "0.1.1",
-      "image": "ghcr.io/illumio-community/plugger-pqc-scout:0.1.1",
+      "version": "0.1.2",
+      "image": "ghcr.io/illumio-community/plugger-pqc-scout:0.1.2",
       "description": "Post-quantum crypto status per workload — probes TLS, SSH and IKE listeners with quantum-sniffer or ingests its captures, and writes the result to a custom pqc label dimension (dry run by default)",
       "mode": "daemon",
       "has_ui": true,

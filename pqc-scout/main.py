@@ -24,7 +24,7 @@ from pqc_scout import state as st
 
 app = Plugin("pqc-scout")
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 RETRY_AFTER_FAILURE = 600      # seconds before a run that could not reach the PCE is retried
 DETAIL_PAUSE = 0.15            # pause between per-workload reads (stays under the PCE rate limit)
 VIEW_ROWS = 2000
@@ -54,7 +54,7 @@ def load_config(env=os.environ):
     c.probe_timeout = _int(env, "PROBE_TIMEOUT", 5, 1)
     c.without_port_data = _flag(env, "PROBE_WITHOUT_PORT_DATA", "false")
     c.stable_runs = _int(env, "STABLE_RUNS", 2, 1)
-    c.max_changes = _int(env, "MAX_LABEL_CHANGES", 200, 0)
+    c.max_changes = _int(env, "MAX_LABEL_CHANGES", 5000, 0)
     c.policy = str(env.get("POLICY", "general")).strip().lower()
     c.interval = _int(env, "POLL_INTERVAL", 604800, 300)
     c.ttl_days = _int(env, "FINDING_TTL_DAYS", 30, 1)

@@ -78,7 +78,7 @@ PCE credentials come from Plugger and are not listed here.
 | `PROBE_TIMEOUT` | `5` | Connection timeout per probe, seconds |
 | `PROBE_WITHOUT_PORT_DATA` | `false` | Also probe the allowlist on workloads that report no listening ports (unmanaged workloads report none) |
 | `STABLE_RUNS` | `2` | Consecutive agreeing runs before an existing label value changes |
-| `MAX_LABEL_CHANGES` | `200` | A run that would change more workloads than this writes nothing |
+| `MAX_LABEL_CHANGES` | `5000` | A run that would change more workloads than this writes no label at all. See [The change cap](#the-change-cap) |
 | `POLICY` | `general` | quantum-sniffer policy: `general`, `cnsa2`, or `none` |
 | `POLL_INTERVAL` | `604800` | Seconds between runs (one week) |
 | `FINDING_TTL_DAYS` | `30` | How long a finding counts when the service is not observed again |
@@ -124,10 +124,23 @@ On a large estate the per-workload and per-target lines add up; `DETAILED_LOG=fa
 
 - `DRY_RUN=true` is the default. The first real write needs a deliberate configuration change.
 - A workload label update replaces the whole label list in the PCE. The plugin reads the workload again right before the write, sends the full list with only the `pqc` entry swapped, then reads it back and compares. If any other label differs, it stops writing and reports the error.
-- `MAX_LABEL_CHANGES` stops a run that would relabel an unexpected number of workloads.
+- `MAX_LABEL_CHANGES` stops a run that would relabel an unexpected number of workloads. See [The change cap](#the-change-cap).
 - Every write is logged with the workload, the old value, the new value and the findings behind it. **Download** in the dashboard gives you that log as JSONL. To roll a run back, set each workload's `pqc` label to the `old` value of its line (`null` means it had none).
 - Uploads are untrusted input: size-limited, type-checked by content, stored under a sanitized name, never executed. pcap files are parsed by quantum-sniffer in a subprocess.
 - No secrets are written to logs or reports.
+
+## The change cap
+
+`MAX_LABEL_CHANGES` (default 5000) is all or nothing for a run:
+
+- A run that would change more workloads than the cap writes no workload label at all. It does not write the first 5000 and stop, and it never writes labels and takes them back. The run ends with an error that says how many workloads would have changed.
+- A run at or under the cap writes all of its changes. With the default, 5000 planned changes are written and 5001 are not.
+- Only changes that are ready to be written count: first labels, and changes that enough runs have confirmed. A workload whose label is already right does not count, nor does a change that still waits for another agreeing run.
+- The `pqc` dimension and its five values are created before the cap is checked. After a run over the cap they exist in the PCE, but no workload carries them.
+- A run over the cap is not split up or retried in parts. The next run plans the same changes and stops again, until you raise `MAX_LABEL_CHANGES` or narrow `SCOPE_LABELS`.
+- In dry run nothing is written anyway; the dashboard and the run log warn that a real run would write nothing.
+
+The first real run is where the cap matters most: every in-scope workload with a finding gets its first label then. If your scope holds more workloads than the cap, raise the cap for that run, or widen the scope in steps. On an estate you know, a cap a little above the number of in-scope workloads catches a scope that selects far more than you meant.
 
 ## API
 

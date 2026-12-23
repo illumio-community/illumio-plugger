@@ -423,3 +423,18 @@ def test_a_run_that_cannot_reach_the_pce_is_logged_too(tmp_path, reports):
     assert not view["run"]["ok"]
     assert "Error: GET /labels failed" in text and "connection refused" in text
     assert "The run did not complete. It is tried again in 10 minutes." in text
+
+
+def test_the_change_cap_defaults_to_5000_and_is_all_or_nothing(tmp_path, reports):
+    assert cfg(tmp_path).max_changes == 5000
+    pce, web, db, dev = estate()
+    at_cap = run(pce, cfg(tmp_path / "at", SCOPE_LABELS="env=prod", DRY_RUN="false",
+                          MAX_LABEL_CHANGES=2), FakeSniffer(ANSWERS))
+    assert at_cap["run"]["writes"]["written"] == 2               # exactly at the cap: all written
+
+    pce, web, db, dev = estate()
+    over = run(pce, cfg(tmp_path / "over", SCOPE_LABELS="env=prod", DRY_RUN="false",
+                        MAX_LABEL_CHANGES=1), FakeSniffer(ANSWERS))
+    assert over["run"]["writes"]["written"] == 0                 # one over: none, not the first
+    assert "pqc" not in pce.labels_of(web) and "pqc" not in pce.labels_of(db)
+    assert ("pqc", "hybrid") in {(l["key"], l["value"]) for l in pce.labels.values()}  # values exist

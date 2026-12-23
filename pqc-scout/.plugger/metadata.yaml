@@ -57,10 +57,10 @@ config:
     type: int
     default: "2"
   - name: MAX_LABEL_CHANGES
-    description: Abort the write if a run would change more workloads than this
+    description: A run that would change more workloads than this writes no label at all (all or nothing, not the first N)
     required: false
     type: int
-    default: "200"
+    default: "5000"
   - name: POLICY
     description: quantum-sniffer policy for probing — general, cnsa2, or none (none sends the fewest handshakes)
     required: false
@@ -99,7 +99,7 @@ volumes:
 
 info:
   title: PQC Scout
-  version: "0.1.1"
+  version: "0.1.2"
   description: "Post-quantum crypto status per workload — probes TLS, SSH and IKE listeners with quantum-sniffer (or ingests its captures) and writes the result to a custom pqc label dimension, dry run by default"
   author: Illumio
   license: Apache-2.0
