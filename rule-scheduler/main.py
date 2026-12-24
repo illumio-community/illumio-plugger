@@ -30,10 +30,13 @@ logging.basicConfig(
 )
 log = logging.getLogger("rule_scheduler")
 
+CHECK_INTERVAL = int(os.environ.get("CHECK_INTERVAL", "120"))
+
 state_lock = threading.Lock()
 app_state = {
     "last_check": None,
     "check_count": 0,
+    "check_interval": CHECK_INTERVAL,
     "error": None,
     "schedules": [],
     "history": [],
@@ -246,8 +249,13 @@ def restore_targets(pce, schedule, enable):
             log.error("Restore failed for %s: %s", target_href, e)
 
 
-def apply_schedule(pce, schedule, in_window):
-    """Apply a schedule action to its targets."""
+def apply_schedule(pce, schedule, in_window, errors=None):
+    """Apply a schedule action to its targets.
+
+    PCE failures (read, update, provision) are appended to `errors` when given.
+    """
+    if errors is None:
+        errors = []
     action = schedule.get("action_in_window" if in_window else "action_outside", "")
     if not action:
         return []
@@ -267,6 +275,7 @@ def apply_schedule(pce, schedule, in_window):
             resp = pce.get(target_href)
             if resp.status_code != 200:
                 log.warning("Failed to get %s: HTTP %d", target_href, resp.status_code)
+                errors.append(f"GET {target_href}: HTTP {resp.status_code}")
                 continue
 
             current = resp.json()
@@ -288,6 +297,8 @@ def apply_schedule(pce, schedule, in_window):
 
                 # Provision only this specific change
                 prov_result = provision_change(pce, target_href)
+                if not prov_result.get("success"):
+                    errors.append(f"provision {target_href}: {prov_result.get('error', 'failed')}")
 
                 changes.append({
                     "target": target_href,
@@ -299,8 +310,10 @@ def apply_schedule(pce, schedule, in_window):
                 })
             else:
                 log.error("Failed to update %s: HTTP %d", target_href, put_resp.status_code)
+                errors.append(f"PUT {target_href}: HTTP {put_resp.status_code}")
         except Exception as e:
             log.error("Error applying schedule to %s: %s", target_href, e)
+            errors.append(f"{target_href}: {e or type(e).__name__}")
 
     return changes
 
@@ -311,6 +324,7 @@ def run_check(pce):
     now = datetime.now()
     tz_name = os.environ.get("TZ", "UTC")
     all_changes = []
+    errors = []
 
     schedule_status = []
     for sched in schedules:
@@ -319,7 +333,7 @@ def run_check(pce):
             continue
 
         in_window = is_in_window(sched, now)
-        changes = apply_schedule(pce, sched, in_window)
+        changes = apply_schedule(pce, sched, in_window, errors)
         all_changes.extend(changes)
 
         schedule_status.append({
@@ -334,8 +348,8 @@ def run_check(pce):
         app_state["check_count"] += 1
         app_state["schedules"] = schedule_status
         app_state["timezone"] = tz_name
-        app_state["pce_status"] = "connected"
-        app_state["error"] = None
+        app_state["pce_status"] = "error" if errors else "connected"
+        app_state["error"] = "; ".join(errors[:5]) if errors else None
         # Append to history (keep last 100)
         app_state["history"] = (app_state["history"] + all_changes)[-100:]
 
@@ -347,13 +361,12 @@ def run_check(pce):
 
 
 def poller_loop(pce):
-    interval = int(os.environ.get("CHECK_INTERVAL", "120"))
     while True:
         try:
             run_check(pce)
         except Exception:
             log.exception("Check failed")
-        time.sleep(interval)
+        time.sleep(CHECK_INTERVAL)
 
 
 # ============================================================
@@ -623,7 +636,7 @@ function update(data) {
 
     document.getElementById('clock').textContent = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
     document.getElementById('tz').textContent = data.timezone || 'UTC';
-    document.getElementById('footer').textContent = `Check #${data.check_count} · ${data.last_check ? new Date(data.last_check).toLocaleString() : 'never'} · checking every ${CHECK_INTERVAL}s`;
+    document.getElementById('footer').textContent = `Check #${data.check_count} · ${data.last_check ? new Date(data.last_check).toLocaleString() : 'never'} · checking every ${data.check_interval}s` + (data.error ? ' · last check error: ' + data.error : '');
 }
 
 async function fetchData() { try { const d = await (await fetch('/api/status')).json(); window._lastData = d; update(d); } catch(e) { console.error(e); } }
@@ -646,6 +659,8 @@ async function saveSchedule() {
     if (!sched.name || !sched.days.length || !targets.length) { alert('Fill in name, select days, and pick at least one ruleset'); return; }
     try {
         if (editingIndex >= 0) {
+            // An edit keeps the schedule's enabled state: the server preserves it when the field is absent.
+            delete sched.enabled;
             await fetch('/api/schedules/'+editingIndex, {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(sched)});
         } else {
             await fetch('/api/schedules', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(sched)});
@@ -707,7 +722,6 @@ async function deleteSchedule(index) {
     } catch(e) { alert('Failed: '+e); }
 }
 
-const CHECK_INTERVAL = 60;
 fetchData();
 setInterval(fetchData, 10000);
 setInterval(() => { document.getElementById('clock').textContent = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}); }, 1000);

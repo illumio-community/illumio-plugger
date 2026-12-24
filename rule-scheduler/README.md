@@ -138,8 +138,9 @@ edited or enabled), `run_check()`:
    (`POST /sec_policy` with `change_subset.rule_sets` scoped to just that
    HREF; if the target is a rule HREF, its parent ruleset is provisioned).
 4. Updates the in-memory status (`last_check`, `check_count`, per-schedule
-   `in_window`/`status`, `pce_status`) and appends any changes to a history
-   list capped at the last 100 entries.
+   `in_window`/`status`, `pce_status`, and `error` with the PCE calls that
+   failed in this check) and appends any changes to a history list capped at
+   the last 100 entries.
 
 Disabled schedules are reported with `status: "disabled"` and are never
 evaluated or applied.
@@ -165,10 +166,13 @@ dashboard with Open UI) shows:
   and **Edit / Enable-Disable / Delete** controls.
 - **Add/Edit form** — name, target type, a live checkbox list of draft
   rulesets fetched from the PCE, comment, day picker, start/end time, and
-  in-window/outside-window actions.
+  in-window/outside-window actions. A new schedule starts enabled; saving an
+  edit keeps the schedule's enabled state.
 - **Change history** — the last 100 applied changes, newest first, with
   target name, action, and which schedule triggered it.
-- A live clock and the configured `TZ`.
+- A live clock and the configured `TZ`; the footer shows the check count,
+  the last check time, the configured `CHECK_INTERVAL` and the PCE calls that
+  failed in the last check.
 
 Toggling a schedule **off** prompts for what to do with its current targets:
 re-enable them, force-disable them, or leave them as-is. **Deleting** one
@@ -181,7 +185,7 @@ immediate reconciliation instead of waiting for the next poll.
 |--------|------|--------------|
 | `GET` | `/healthz` | Health check — `{"status": "healthy"}` |
 | `GET` | `/` | Dashboard HTML |
-| `GET` | `/api/status` | Full state: `last_check`, `check_count`, `error`, `schedules` (with computed status), `history`, `pce_status`, `timezone` |
+| `GET` | `/api/status` | Full state: `last_check`, `check_count`, `check_interval`, `error`, `schedules` (with computed status), `history`, `pce_status`, `timezone` |
 | `GET` | `/api/rulesets` | Live list of **draft** rulesets from the PCE (`/sec_policy/draft/rule_sets`) — `[{href, name, enabled}]`, used to populate the target picker |
 | `POST` | `/api/schedules` | Add a new schedule (JSON body = schedule object). Triggers an immediate background reconciliation |
 | `PUT` | `/api/schedules/{index}` | Replace the schedule at `index`. If the body omits `enabled`, the existing value is preserved. Triggers an immediate reconciliation |
@@ -195,7 +199,7 @@ Schedules are addressed by **array index**, not a stable ID — see
 
 | Symptom | Likely cause / fix |
 |---------|--------------------|
-| "Target Rulesets" picker is empty | The PCE API key lacks read access to `/sec_policy/draft/rule_sets`, or the PCE is unreachable — check the container logs (`plugger logs rule-scheduler`); the `error` and `pce_status` fields of `/api/status` do not reflect PCE failures (`pce_status` reads `connected` after every completed check) |
+| "Target Rulesets" picker is empty | The PCE API key lacks read access to `/sec_policy/draft/rule_sets`, or the PCE is unreachable — call `GET /api/rulesets` directly: it returns `[]` when the PCE answered with an error status, and HTTP 500 with the error text when the PCE could not be reached |
 | A dashboard edit seems to "revert" after a while | A `schedules.yaml` file exists under `/data` and is taking priority over your JSON-saved edits on every reload — remove the YAML file, or manage schedules exclusively via one source (dashboard/JSON, or YAML) |
 | Targets never revert when leaving the window | `action_outside` is set to empty ("No action") for that schedule — pick `enable` or `disable` explicitly if you want the opposite state enforced outside the window |
 | Nothing changes even though the window looks right | Check `TZ` — comparisons use the container's local time, so a mismatched timezone will shift when windows actually open/close |
@@ -214,7 +218,7 @@ Schedules are addressed by **array index**, not a stable ID — see
   surfaces rulesets; individual-rule schedules must be created or edited
   through the API.
 - **History is capped** at the last 100 recorded changes.
-- The dashboard footer always says "checking every 60s". That is a fixed
-  label in the page's JavaScript; it matches neither the default (`120`) nor
-  a custom `CHECK_INTERVAL` value. It's cosmetic only; the poller itself does
-  honor `CHECK_INTERVAL`.
+- `pce_status` in `/api/status` is `connected` when the last check had no
+  failed PCE call, also when that check made no PCE call at all (no enabled
+  schedule with targets); it is `error` when a read, update or provision
+  failed, with the details in `error` and in the dashboard footer.

@@ -58,6 +58,11 @@ config:
     required: false
     type: bool
     default: "true"
+  - name: DEBUG
+    description: Start with debug mode on (debug details in the import result; can also be toggled in the dashboard)
+    required: false
+    type: bool
+    default: "false"
 
 volumes:
   - path: /data
@@ -66,7 +71,7 @@ volumes:
 
 info:
   title: Vulnerability Maps Handler
-  version: "0.3.2"
+  version: "0.3.3"
   description: "Import vulnerability scan data into Illumio PCE vulnerability maps (vmaps). Supports Nessus, Qualys, and Tenable file imports and live API pulls."
   author: Illumio
   license: Apache-2.0

@@ -1,6 +1,6 @@
 apiVersion: plugger/v1
 name: remedy-cmdb-sync
-version: 0.1.0
+version: 0.1.1
 image: plugger-remedy-cmdb-sync:latest
 access: readwrite
 
@@ -18,12 +18,30 @@ env:
   - name: REMEDY_PASSWORD
     required: true
     secret: true
+  - name: REMEDY_TLS_SKIP_VERIFY
+    required: false
+    default: "true"
+  - name: REMEDY_CI_CLASS
+    required: false
+    default: "BMC_ComputerSystem"
+  - name: REMEDY_NAMESPACE
+    required: false
+    default: "BMC.CORE"
+  - name: REMEDY_DATASET
+    required: false
+    default: "BMC.ASSET"
+  - name: REMEDY_QUALIFICATION
+    required: false
+    default: ""
   - name: MODE
     required: false
     default: "analytics"
   - name: SCAN_INTERVAL
     required: false
     default: "3600"
+  - name: MAPPING_RULES
+    required: false
+    default: ""
   - name: PCE_TLS_SKIP_VERIFY
     required: false
     default: "true"

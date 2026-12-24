@@ -107,10 +107,9 @@ Example `SQUELCH_RULES` value (DNS noise, a monitoring subnet, and hiding all
 ```
 
 Rules loaded via `SQUELCH_RULES` are enabled by default. A `SQUELCH_RULES`
-value that is not valid JSON logs a warning at startup and loads no rules.
-An invalid CIDR or regex in one rule logs the same warning and stops loading
-at that rule: the rules before it are kept, that rule and all after it are
-dropped. The plugin starts in either case rather than failing.
+value that is not a valid JSON array logs a warning at startup and loads no
+rules. A rule with an invalid CIDR or regex is logged and skipped on its own;
+the other rules load. The plugin starts in either case rather than failing.
 
 ## How it works
 
@@ -150,9 +149,8 @@ Open the plugin from the Plugger dashboard (Open UI) to see:
   decision, connection count)
 - Squelch Rules panel — view active/inactive rules, add a new rule via a form
   (service/IP/subnet/hostname/decision), toggle a rule on/off, or remove it.
-  The panel lists the rules as of the last completed poll, so a rule you
-  add, toggle or remove shows up there after the next poll;
-  `GET /api/squelch` returns the current list at once.
+  The panel shows the current rule list; the flow counts and charts follow
+  at the next poll.
 
 The dashboard auto-refreshes every 30 seconds by polling `/api/traffic`.
 
@@ -179,7 +177,7 @@ are not persisted across a plugin restart.
 | Dashboard shows 0 flows | No traffic in the `LOOKBACK_HOURS` window, or the API credential lacks Explorer/traffic read permission on the PCE |
 | `total_flows` high but charts look sparse | Check `squelched` / `visible_flows` in `/api/traffic` — a broad squelch rule (e.g. a wide subnet or `decision: allowed`) may be hiding most traffic |
 | A squelch rule doesn't seem to apply | `service` rules match on exact port + optional proto; `ip` rules match the flow's *resolved* name (hostname if known, else IP) or the raw src/dst IP exactly; `hostname` rules match the resolved name only — check `/api/traffic`'s `top_sources`/`top_destinations` for the exact string being matched against |
-| `Failed to parse SQUELCH_RULES` in logs | The `SQUELCH_RULES` env var isn't valid JSON, or a `subnet` rule has an invalid CIDR / a `hostname` rule has an invalid regex — invalid JSON drops the whole list; an invalid CIDR/regex drops that rule and every rule after it |
+| `Failed to parse SQUELCH_RULES` in logs | The `SQUELCH_RULES` env var isn't valid JSON, or a `subnet` rule has an invalid CIDR / a `hostname` rule has an invalid regex — invalid JSON drops the whole list; a rule with an invalid CIDR/regex is skipped (the log line names its position) and the others load |
 | Poll takes a long time / times out on large environments | Lower `MAX_RESULTS` or `LOOKBACK_HOURS`, or increase `POLL_INTERVAL` so polls don't overlap |
 | `sankey_links` in `/api/traffic` shows raw hostnames instead of `app|env` | Workload has no `app`/`env` labels assigned, or the label HREF couldn't be resolved — grouping falls back to hostname/IP in that case |
 

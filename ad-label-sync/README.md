@@ -36,9 +36,9 @@ For LDAPS (encrypted), set `LDAP_SSL=true` and `LDAP_PORT=636`.
 | `LDAP_FILTER` | `(objectClass=computer)` | LDAP search filter |
 | `LDAP_SSL` | `false` | Use LDAPS (TLS) |
 | `MODE` | `analytics` | `analytics` = read-only analysis, `sync` = apply labels |
-| `DRY_RUN` | `false` | In `sync` mode, compute matches but don't update workloads (preview). Label values that don't exist yet are still created in the PCE |
+| `DRY_RUN` | `false` | In `sync` mode, compute matches but don't write to the PCE (preview) |
 | `SCAN_INTERVAL` | `3600` | Seconds between AD scans |
-| `MAPPING_RULES` | _(built-in)_ | Custom mapping rules as JSON array. Not in the settings form; set with `plugger config ad-label-sync MAPPING_RULES='[...]'` |
+| `MAPPING_RULES` | _(built-in)_ | Custom mapping rules as JSON array |
 | `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS verification for PCE |
 
 ### Analytics vs Sync Mode
@@ -51,8 +51,8 @@ For LDAPS (encrypted), set `LDAP_SSL=true` and `LDAP_PORT=636`.
   finds-or-creates the needed labels in the PCE, then overwrites **only the
   managed keys** (`role`, `app`, `env`, `loc`) it derived — any other labels
   on the workload are left untouched, and workloads with no match are skipped.
-  Set `DRY_RUN=true` to preview matches without updating workloads (labels
-  that don't exist yet are still created). Only use after
+  Set `DRY_RUN=true` to preview matches without writing (no labels are
+  created, no workloads updated). Only use after
   verifying analytics results. This mode **writes to the PCE** (creates
   labels, updates workload labels), so the plugin is marked `readwrite`.
 

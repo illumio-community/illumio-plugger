@@ -34,6 +34,9 @@ from .scanner_http import ScannerAPIError, make_session, resolve
 
 
 class QualysXMLReportProcessor(ReportProcessorBase):
+    # set when parsing stopped at an error and only part of the file was read
+    parse_error: Optional[str] = None
+
     def process_report(self, input_file: str) -> None:
         self.debug_puts(f"Input File: {input_file}")
 
@@ -64,6 +67,7 @@ class QualysXMLReportProcessor(ReportProcessorBase):
                 self._process_scan_data_report(root, rep_file_name)
         except Exception as e:  # noqa: BLE001
             print(f"Warning: XML parsing encountered errors (recovered): {e}")
+            self.parse_error = str(e) or type(e).__name__
             # Don't exit — let the import continue with whatever was parsed
 
     # -- Scan Data Report --------------------------------------------------

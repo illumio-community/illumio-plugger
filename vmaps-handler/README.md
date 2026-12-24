@@ -1,7 +1,7 @@
 # vmaps-handler
 
 [![Plugin](https://img.shields.io/badge/plugger-vmaps--handler-blue)](https://illumio-community.github.io/illumio-plugger/)
-[![Version](https://img.shields.io/badge/version-0.3.2-green)]()
+[![Version](https://img.shields.io/badge/version-0.3.3-green)]()
 [![Mode](https://img.shields.io/badge/mode-daemon-orange)]()
 
 Import vulnerability scan data into Illumio PCE vulnerability maps (vmaps). Supports Nessus, Qualys, and Tenable file imports and live API pulls, plus Rapid7 InsightVM / Nexpose through its Qualys-compatible export.
@@ -131,9 +131,11 @@ Notes:
 - The Qualys parser expects Qualys severities **1–5**. Rapid7 rates 1–10; if an
   export carries a severity outside 1–5 (or none at all), parsing stops at the
   first such entry: detections before it are still imported, the rest are
-  lost (**zero detections** if it is the first entry), and the container log
-  shows "XML parsing encountered errors (recovered): Unknown severity level
-  found". If you hit that, please attach a sanitized export to an issue so the
+  lost (**zero detections** if it is the first entry). The import result then
+  carries a `warning` ("Parsing stopped early: Unknown severity level found
+  ..."), the same line appears in the dashboard's Import Log, and the
+  container log shows "XML parsing encountered errors (recovered): Unknown
+  severity level found". If you hit that, please attach a sanitized export to an issue so the
   parser can be taught Rapid7's scale.
 - Rapid7's native **XML Export 2.0** and the **Basic Vulnerability Check Results
   CSV** are not supported yet; XML Export 2.0 is the planned native format.
@@ -177,6 +179,7 @@ The dashboard provides:
 - **Stats bar**: Vulns defined, total detections, matched, dropped, IPs scanned.
 - **Last Import**: Scanner type, status, timestamp, duration, and any errors.
 - **Upload panel**: Select scanner type, pick a file, and click "Upload & Import" for one-click file imports.
+- **Import Log**: The log lines of the last import, including parser warnings. A scan file the parser cannot use fails that import with an error; the plugin keeps running.
 - **Import History**: Rolling list of the last 20 imports with status, match rate, and timing.
 
 ## API Endpoints
@@ -244,7 +247,7 @@ This plugin uses raw `requests` calls rather than the `illumio` SDK for vulnerab
 
 ## Reports
 
-When a scheduled import (`SCANNER_TYPE` set) succeeds with matched detections, the plugin publishes a report to the Plugger output bus. Imports triggered from the dashboard or `POST /api/import` do not publish one.
+When an import succeeds with matched detections — scheduled, from the dashboard or through `POST /api/import` — the plugin publishes a report to the Plugger output bus:
 
 ```
 Vulnerability import: 142 findings uploaded

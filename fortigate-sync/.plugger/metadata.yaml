@@ -70,7 +70,7 @@ volumes:
 
 info:
   title: FortiGate Sync
-  version: "0.1.0"
+  version: "0.1.1"
   description: "Sync Illumio workloads to FortiGate — RSSO auth table and/or REST API address objects. Based on illumio-to-fortigate-sync by ruckle-o."
   author: Illumio
   license: Apache-2.0

@@ -28,18 +28,18 @@ config:
     # PCESlack:
     #   slack_bot_token: xoxb-your-token
     # PCETeams:
-    #   webhook_url: https://outlook.office.com/webhook/...
+    #   webhook: https://outlook.office.com/webhook/...
     # PCEMail:
     #   smtp_host: smtp.example.com
     #   smtp_port: 587
     #   smtp_user: alerts@example.com
     #   smtp_password: password
-    #   from_addr: alerts@example.com
-    #   to_addr: team@example.com
+    #   email_from: alerts@example.com
+    #   email_to: team@example.com
     # PCEWebhook:
     #   url: https://your-endpoint.example.com/webhook
     # PCEPagerDuty:
-    #   routing_key: your-routing-key
+    #   api_key: your-api-key
 
 # Watchers — map event type regex patterns to output plugins
 watchers:

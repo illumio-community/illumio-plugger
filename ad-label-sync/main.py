@@ -250,10 +250,18 @@ class PCESync:
         if not managed:
             return "skip-no-labels"
 
-        # Resolve the target hrefs for the keys we manage.
+        # Resolve the target hrefs for the keys we manage. A dry run must not
+        # write to the PCE, so it only looks labels up: a label that does not
+        # exist yet means the workload would change.
         want = {}
         for key, val in managed.items():
-            want[key] = self.ensure_label(key, val)
+            if dry_run:
+                href = self.label_href.get((key, val.lower()))
+                if href is None:
+                    return "would-apply"
+                want[key] = href
+            else:
+                want[key] = self.ensure_label(key, val)
 
         # Keep existing labels whose key we are NOT managing; replace the rest.
         new_labels = [lab for lab in workload["labels"]

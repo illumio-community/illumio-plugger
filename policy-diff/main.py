@@ -8,6 +8,7 @@ user attribution from audit events, and an interactive timeline UI.
 
 import copy
 import hashlib
+import html
 import json
 import logging
 import os
@@ -648,7 +649,7 @@ function renderEvents(events, users) {
             </div>
             <span class="text-xs text-gray-600 shrink-0">${timeAgo(ev.timestamp)}</span>
         </div>`;
-    }).join('') : '<p class="text-gray-500 text-sm text-center py-8">No policy events in the last 72 hours</p>';
+    }).join('') : '<p class="text-gray-500 text-sm text-center py-8">No policy events in the last __EVENT_LOOKBACK_HOURS__ hours</p>';
 }
 
 function renderObjects(objects) {
@@ -713,7 +714,8 @@ class DiffHandler(BaseHTTPRequestHandler):
             with state_lock:
                 self.send_json(200, dict(app_state))
         elif self.path == "/":
-            self.send_html(DASHBOARD_HTML)
+            self.send_html(DASHBOARD_HTML.replace(
+                "__EVENT_LOOKBACK_HOURS__", html.escape(os.environ.get("EVENT_LOOKBACK_HOURS", "72"))))
         else:
             self.send_error(404)
 

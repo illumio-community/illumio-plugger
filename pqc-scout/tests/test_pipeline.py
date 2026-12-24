@@ -398,6 +398,22 @@ def test_run_log_points_at_reachability_when_no_target_answers(tmp_path, reports
     assert "No target answered. Probes are sent from the machine that runs Plugger" in text
 
 
+def test_no_target_answering_counts_as_a_warning_of_the_run(tmp_path, reports):
+    pce, *_ = estate()
+    view = run(pce, cfg(tmp_path, SCOPE_LABELS="*"), FakeSniffer({}))
+    warnings = view["run"]["warnings"]
+    assert len(warnings) == 1 and warnings[0].startswith("No target answered.")
+    text = run_log(tmp_path)
+    assert text.count("No target answered.") == 1          # logged once, as a warning
+    assert "Warning: No target answered." in text
+    assert "0 written, 1 warning(s), 0 error(s)" in text    # and counted in the summary
+
+    # a run where something answered has no such warning
+    pce, *_ = estate()
+    view = run(pce, cfg(tmp_path / "ok", SCOPE_LABELS="*"), FakeSniffer(ANSWERS))
+    assert view["run"]["warnings"] == []
+
+
 def test_summary_log_leaves_out_the_lines_per_workload_and_target(tmp_path, reports):
     pce, *_ = estate()
     run(pce, cfg(tmp_path, SCOPE_LABELS="env=prod", DETAILED_LOG="false"), FakeSniffer(ANSWERS))

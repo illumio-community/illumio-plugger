@@ -14,7 +14,7 @@ config:
     required: true
     type: secret
   - name: ISOLATION_METHOD
-    description: "How to isolate: enforcement (change mode to full) or deny_rule (add deny all rule)"
+    description: "How to isolate: enforcement (set the enforcement mode to full) is the only method; any other value is logged and treated as enforcement"
     required: false
     type: string
     default: "enforcement"
@@ -41,12 +41,12 @@ config:
 
 volumes:
   - path: /data
-    description: Persistent state (isolation records)
+    description: Persistent state (isolation records and audit log)
     required: false
 
 info:
   title: Workload Isolator
-  version: "0.1.0"
+  version: "0.1.1"
   description: "Instant workload quarantine via webhook — isolate compromised workloads, integrate with EDR/SOAR, auto-release with TTL"
   author: Illumio
   license: Apache-2.0

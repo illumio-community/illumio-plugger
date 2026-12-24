@@ -19,7 +19,7 @@ import glob as globmod
 from collections import Counter, defaultdict
 from datetime import datetime, timezone, timedelta
 from http.server import HTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, unquote
 
 from illumio import PolicyComputeEngine
 from illumio.explorer import TrafficQuery
@@ -1643,10 +1643,21 @@ def load_report_list():
     return result
 
 
+def report_file_stamp(ts):
+    """Timestamp as it appears in a report file name (report_<stamp>.json).
+
+    Accepts a report's ISO timestamp (what /api/report/history returns and the
+    dashboard sends, e.g. 2026-12-24T10:11:12.123456+00:00) as well as a
+    file-name fragment (20261224_101112), which is returned unchanged.
+    """
+    return ts.replace(":", "").replace("-", "").split(".")[0].replace("T", "_")
+
+
 def load_report_by_timestamp(ts):
-    """Load a specific historical report by timestamp fragment."""
+    """Load a specific historical report by ISO timestamp or file-name fragment."""
     report_dir = "/data/reports"
-    files = globmod.glob(os.path.join(report_dir, f"report_*{ts}*.json"))
+    stamp = report_file_stamp(ts)
+    files = globmod.glob(os.path.join(report_dir, f"report_*{stamp}*.json"))
     if not files:
         return None
     try:
@@ -1678,6 +1689,27 @@ def build_trend(current_score, current_category_scores):
         }
     except Exception:
         return None
+
+
+def report_publish_lines(report):
+    """Body lines of the report published to plugger's output channels."""
+    score = report["overall_score"]
+    grade = report["overall_grade"]
+    top_issues = []
+    sections = report.get("sections", {})
+    for cat_id, sec in sorted(sections.items(), key=lambda x: x[1].get("score", 100)):
+        if sec.get("score", 100) < 70:
+            findings = sum(n for sev, n in sec.get("severity_counts", {}).items() if sev != "info")
+            top_issues.append(f"- {sec.get('title', cat_id)}: {sec['score']}/100 ({findings} findings)")
+    lines = [
+        f"**Security Score: {score}/100 (Grade {grade})**",
+        f"- Scanned in {report.get('scan_duration_seconds', 0):.0f}s",
+        f"- {report.get('data_summary', {}).get('total_workloads', 0)} workloads analyzed",
+    ]
+    if top_issues:
+        lines.append("\n**Areas needing attention:**")
+        lines.extend(top_issues[:5])
+    return lines
 
 
 # ---------------------------------------------------------------------------
@@ -1739,19 +1771,7 @@ def poller_loop(pce, ai):
                 score = report["overall_score"]
                 grade = report["overall_grade"]
                 sev = "info" if score >= 75 else "warning" if score >= 50 else "critical"
-                cats = report.get("categories", {})
-                top_issues = []
-                for cat_name, cat_data in sorted(cats.items(), key=lambda x: x[1].get("score", 100)):
-                    if cat_data.get("score", 100) < 70:
-                        top_issues.append(f"- {cat_name}: {cat_data['score']}/100 ({cat_data.get('finding_count', 0)} findings)")
-                lines = [
-                    f"**Security Score: {score}/100 (Grade {grade})**",
-                    f"- Scanned in {report.get('scan_duration_seconds', 0):.0f}s",
-                    f"- {report.get('workload_count', 0)} workloads analyzed",
-                ]
-                if top_issues:
-                    lines.append("\n**Areas needing attention:**")
-                    lines.extend(top_issues[:5])
+                lines = report_publish_lines(report)
                 publish_report(
                     title=f"Security Score: {score}/100 ({grade})",
                     body="\n".join(lines),
@@ -2513,7 +2533,7 @@ class ReportHandler(BaseHTTPRequestHandler):
             self._send(200, json.dumps(history, default=str))
 
         elif path.startswith("/api/report/"):
-            ts = path.split("/api/report/")[1]
+            ts = unquote(path.split("/api/report/")[1])
             report = load_report_by_timestamp(ts)
             if report:
                 self._send(200, json.dumps(report, default=str))

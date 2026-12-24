@@ -24,11 +24,6 @@ config:
     required: false
     type: int
     default: "3600"
-  - name: GROUP_BY
-    description: "Label keys for application grouping (comma-separated)"
-    required: false
-    type: string
-    default: "app,env"
   - name: HUB_THRESHOLD
     description: Minimum consumers to flag as infrastructure hub
     required: false
@@ -52,7 +47,7 @@ volumes:
 
 info:
   title: Application Dependency Intelligence
-  version: "0.1.1"
+  version: "0.1.2"
   description: "Dependency analysis beyond policy — blast radius, SPOF detection, compliance boundaries, change impact, resiliency scoring"
   author: Illumio
   license: Apache-2.0

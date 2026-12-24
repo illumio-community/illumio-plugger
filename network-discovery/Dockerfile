@@ -10,9 +10,6 @@ COPY plugger_sdk.py /app/plugger_sdk.py
 COPY .plugger/metadata.yaml /.plugger/metadata.yaml
 COPY plugin.yaml /.plugger/plugin.yaml
 
-ARG VERSION=0.1.0
-RUN sed -i "s/^  version: .*/  version: \"${VERSION}\"/" /.plugger/metadata.yaml || true
-
 RUN mkdir -p /data && chown plugin:plugin /data
 
 USER plugin

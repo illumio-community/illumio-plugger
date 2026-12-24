@@ -45,7 +45,7 @@ Infoblox is the source of truth for IP address management in most enterprises. I
 | `MATCH_BY` | `ip` | Match strategy: `ip`, `hostname`, or `both` |
 | `BATCH_SIZE` | `50` | Operations per WAPI batch request |
 | `CREATE_EA_DEFS` | `true` | Auto-create EA definitions on Infoblox |
-| `SYNC_IPLISTS` | `true` | Sync Infoblox networks to Illumio IP Lists (written in `infoblox-to-illumio` mode, previewed in `analytics`). Not in the settings form; set with `plugger config infoblox-ipam-sync SYNC_IPLISTS=false` |
+| `SYNC_IPLISTS` | `true` | Sync Infoblox networks to Illumio IP Lists (written in `infoblox-to-illumio` mode, previewed in `analytics`) |
 | `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS verification for the PCE |
 
 ### Label Mapping (Illumio → Infoblox)

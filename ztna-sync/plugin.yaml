@@ -1,6 +1,6 @@
 apiVersion: plugger/v1
 name: ztna-sync
-version: 0.1.1
+version: 0.1.2
 image: plugger-ztna-sync:latest
 access: readonly
 
@@ -16,6 +16,61 @@ env:
   - name: SCAN_INTERVAL
     required: false
     default: "3600"
+  - name: GROUP_BY
+    required: false
+    default: "app,env"
+  - name: PORT_SOURCE
+    required: false
+    default: "traffic"
+  - name: LOOKBACK_HOURS
+    required: false
+    default: "168"
+  - name: NAMING_PATTERN
+    required: false
+    default: "{app}-{env}"
+  - name: LABEL_FILTER
+    required: false
+    default: ""
+  # Zscaler ZPA
+  - name: ZPA_CLIENT_ID
+    required: false
+    default: ""
+  - name: ZPA_CLIENT_SECRET
+    required: false
+    secret: true
+  - name: ZPA_CUSTOMER_ID
+    required: false
+    default: ""
+  - name: ZPA_VANITY_DOMAIN
+    required: false
+    default: ""
+  - name: ZPA_CONNECTOR_GROUP_ID
+    required: false
+    default: ""
+  # Netskope
+  - name: NETSKOPE_TENANT
+    required: false
+    default: ""
+  - name: NETSKOPE_API_TOKEN
+    required: false
+    secret: true
+  - name: NETSKOPE_PUBLISHER_ID
+    required: false
+    default: ""
+  # Cloudflare
+  - name: CF_API_TOKEN
+    required: false
+    secret: true
+  - name: CF_ACCOUNT_ID
+    required: false
+    default: ""
+  # Cisco
+  - name: CISCO_API_KEY
+    required: false
+    default: ""
+  - name: CISCO_API_SECRET
+    required: false
+    secret: true
   - name: PCE_TLS_SKIP_VERIFY
     required: false
     default: "true"

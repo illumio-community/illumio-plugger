@@ -1,6 +1,6 @@
 apiVersion: plugger/v1
 name: ad-label-sync
-version: 0.2.0
+version: 0.2.1
 image: ad-label-sync:latest
 access: readwrite   # sync mode creates labels and updates workload labels
 
@@ -39,6 +39,9 @@ env:
   - name: SCAN_INTERVAL
     required: false
     default: "3600"
+  - name: MAPPING_RULES
+    required: false
+    default: ""
   - name: PCE_TLS_SKIP_VERIFY
     required: false
     default: "true"

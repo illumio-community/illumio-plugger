@@ -1,6 +1,6 @@
 apiVersion: plugger/v1
 name: infoblox-ipam-sync
-version: 0.1.0
+version: 0.1.1
 image: plugger-infoblox-ipam-sync:latest
 access: readwrite
 
@@ -15,12 +15,36 @@ env:
   - name: INFOBLOX_PASSWORD
     required: true
     secret: true
+  - name: INFOBLOX_WAPI_VERSION
+    required: false
+    default: "v2.12"
+  - name: INFOBLOX_SSL_VERIFY
+    required: false
+    default: "false"
   - name: MODE
     required: false
     default: "analytics"
   - name: SCAN_INTERVAL
     required: false
     default: "3600"
+  - name: MATCH_BY
+    required: false
+    default: "ip"
+  - name: LABEL_MAPPING
+    required: false
+    default: ""
+  - name: REVERSE_MAPPING
+    required: false
+    default: ""
+  - name: BATCH_SIZE
+    required: false
+    default: "50"
+  - name: CREATE_EA_DEFS
+    required: false
+    default: "true"
+  - name: SYNC_IPLISTS
+    required: false
+    default: "true"
   - name: PCE_TLS_SKIP_VERIFY
     required: false
     default: "true"

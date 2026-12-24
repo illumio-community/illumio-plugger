@@ -160,15 +160,18 @@ class NozomiClient:
 
     def _vantage_assets(self):
         assets, page = [], 1
+        reauthed = False  # re-authenticated for the current page already
         while page <= 10000:
             r = self.session.get(f"{NOZOMI_HOST}/api/v1/assets",
                                  params={"page[size]": PAGE_SIZE, "page[number]": page}, timeout=60)
-            if r.status_code == 401:  # JWT expired (30 min) — re-auth once
+            if r.status_code == 401 and not reauthed:  # JWT expired (30 min) — re-auth once per request
+                reauthed = True
                 self._authenticated = False
                 self._auth()
                 continue
             if r.status_code >= 400:
                 raise RuntimeError(f"Vantage GET /assets page {page} -> HTTP {r.status_code}: {r.text[:200]}")
+            reauthed = False
             batch = _extract_list(r.json())
             assets.extend(batch)
             if len(batch) < PAGE_SIZE:

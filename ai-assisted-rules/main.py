@@ -367,6 +367,8 @@ def is_risky_service(port, proto_name):
         return True, "RDP — review lateral movement risk"
     if port == 445 and proto_name == "tcp":
         return True, "SMB — review ransomware risk"
+    if port in (5985, 5986) and proto_name == "tcp":
+        return True, "WinRM — review lateral movement risk"
     return False, ""
 
 
@@ -1099,7 +1101,7 @@ def compute_breach_radius(target_group, blocked_pairs, auto_rules, inter_rules):
 
     while queue:
         current, depth = queue.pop(0)
-        if current in visited or depth > 5:
+        if current in visited or depth >= 5:  # groups up to 5 hops away
             continue
         visited.add(current)
 

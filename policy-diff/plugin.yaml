@@ -1,6 +1,6 @@
 apiVersion: plugger/v1
 name: policy-diff
-version: 0.1.1
+version: 0.1.2
 image: policy-diff:latest
 access: readonly
 
@@ -11,6 +11,9 @@ env:
   - name: POLL_INTERVAL
     required: false
     default: "3600"
+  - name: EVENT_LOOKBACK_HOURS
+    required: false
+    default: "72"
   - name: PCE_TLS_SKIP_VERIFY
     required: false
     default: "true"

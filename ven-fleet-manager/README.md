@@ -15,9 +15,8 @@ plugger install ven-fleet-manager
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `SCAN_INTERVAL` | `3600` | Seconds between fleet scans (minimum 300) |
-| `OFFLINE_THRESHOLD_HOURS` | `24` | Not used by the plugin at present — offline status is the workload's `online` flag from the PCE |
 | `STALE_HEARTBEAT_HOURS` | `48` | Hours since last heartbeat before flagging as stale |
-| `TARGET_VEN_VERSION` | _(auto-detect)_ | Target VEN version for upgrade readiness; empty picks the highest version string in the fleet (string comparison, not numeric — set it explicitly if your versions do not sort that way) |
+| `TARGET_VEN_VERSION` | _(auto-detect)_ | Target VEN version for upgrade readiness; empty means auto-detect the highest version in the fleet (versions are compared number by number, so `22.5.10` is higher than `22.5.9`) |
 | `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS certificate verification |
 
 ## Features
@@ -46,7 +45,7 @@ plugger install ven-fleet-manager
 | GET | `/api/health` | Agent health: online/offline, stale heartbeats, errors |
 | GET | `/api/versions` | Version distribution, target version, upgrade readiness |
 | GET | `/api/export/json` | Download full fleet snapshot as JSON file |
-| POST | `/api/scan` | Request a fleet scan; it runs at the next scan cycle (up to `SCAN_INTERVAL` seconds later), not immediately. The same applies to **Scan Now** in the dashboard and to the re-scan after a batch progression |
+| POST | `/api/scan` | Trigger an immediate fleet scan (`409` while a scan is running) |
 | POST | `/api/progress` | Batch progression operation (see below) |
 
 ### Batch Progression API
@@ -65,7 +64,7 @@ curl -X POST http://<plugger-host>:<host-port>/api/progress \
   -d '{"filter": "idle_compat_pass", "to_mode": "visibility_only", "max_batch": 50}'
 ```
 
-Available filters: `idle_compat_pass`, `idle_compat_fail`, `idle_compat_unknown` (idle workloads with compat pass **or** unknown, i.e. no known failures), `idle_all`, `visibility_ready`, `visibility_all`.
+Available filters: `idle_compat_pass`, `idle_compat_fail`, `idle_compat_unknown`, `idle_no_known_issues` (idle workloads with compat pass or unknown), `idle_all`, `visibility_ready`, `visibility_all`.
 
 Valid progression paths: idle to visibility/selective/full, visibility to selective/full, selective to full.
 

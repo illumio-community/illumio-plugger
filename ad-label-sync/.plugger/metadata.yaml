@@ -55,10 +55,20 @@ config:
     required: false
     type: int
     default: "3600"
+  - name: MAPPING_RULES
+    description: "JSON array of custom mapping rules (source, pattern, target, value, priority); empty = built-in rules"
+    required: false
+    type: string
+    default: ""
+  - name: PCE_TLS_SKIP_VERIFY
+    description: Skip TLS certificate verification for the PCE
+    required: false
+    type: bool
+    default: "true"
 
 info:
   title: AD Label Sync
-  version: "0.2.0"
+  version: "0.2.1"
   description: Discover Active Directory computers and map OU, group, location attributes to Illumio labels — analytics mode for feasibility, sync mode to apply labels to matching PCE workloads
   author: Illumio
   license: Apache-2.0

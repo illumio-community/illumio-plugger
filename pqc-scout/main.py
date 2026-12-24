@@ -24,7 +24,7 @@ from pqc_scout import state as st
 
 app = Plugin("pqc-scout")
 
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 RETRY_AFTER_FAILURE = 600      # seconds before a run that could not reach the PCE is retried
 DETAIL_PAUSE = 0.15            # pause between per-workload reads (stays under the PCE rate limit)
 VIEW_ROWS = 2000
@@ -320,9 +320,11 @@ def run_cycle(pce, cfg, trigger="schedule", sources=None, now=None,
                        len(targets), ", ".join("%d %s" % (counts[k], k) for k in sorted(counts))
                        or "no result", run["probe"]["findings"])
                 if targets and not counts.get("open") and not counts.get("closed"):
-                    rl.problem("No target answered. Probes are sent from the machine that runs "
-                               "Plugger: check that it can reach the workload addresses on "
-                               "these ports (routing, firewalls, Illumio policy).")
+                    # A warning of the run: logged and counted with the others when it finishes.
+                    run["warnings"].append(
+                        "No target answered. Probes are sent from the machine that runs "
+                        "Plugger: check that it can reach the workload addresses on "
+                        "these ports (routing, firewalls, Illumio policy).")
 
         # -- ingest --------------------------------------------------------
         if "ingest" in sources:

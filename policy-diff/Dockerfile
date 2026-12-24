@@ -5,8 +5,6 @@ RUN useradd -m -u 1000 plugin
 COPY main.py /app/main.py
 COPY .plugger/metadata.yaml /.plugger/metadata.yaml
 COPY plugin.yaml /.plugger/plugin.yaml
-ARG VERSION=0.1.0
-RUN sed -i "s/^  version: .*/  version: \"${VERSION}\"/" /.plugger/metadata.yaml || true
 USER plugin
 WORKDIR /app
 EXPOSE 8080

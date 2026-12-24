@@ -24,6 +24,11 @@ config:
     required: false
     type: int
     default: "10000"
+  - name: MIN_FLOWS
+    description: Blocked connections below which a cross-scope pair is classified as noise (classification in /api/report)
+    required: false
+    type: int
+    default: "10"
   - name: PCE_TLS_SKIP_VERIFY
     description: Skip TLS certificate verification
     required: false
@@ -56,7 +61,7 @@ volumes:
 
 info:
   title: AI Assisted Rules
-  version: "0.2.1"
+  version: "0.2.2"
   description: AI-powered policy advisor — analyzes blocked traffic, suggests rules with LLM reasoning, and provisions to PCE draft with one click
   author: Illumio
   license: Apache-2.0

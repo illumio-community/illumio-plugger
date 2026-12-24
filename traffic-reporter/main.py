@@ -25,11 +25,19 @@ MAX_RESULTS = int(app.env("MAX_RESULTS", "10000"))
 # Squelch / mute rules
 # ---------------------------------------------------------------------------
 
-SQUELCH_RULES = []
-_squelch_raw = app.env("SQUELCH_RULES", "").strip()
-if _squelch_raw:
+def parse_squelch_rules(raw):
+    """Parse the SQUELCH_RULES JSON array. A rule that cannot be parsed (bad
+    CIDR, bad regex, not an object) is logged and skipped; the others load."""
+    rules = []
     try:
-        for rule in json.loads(_squelch_raw):
+        entries = json.loads(raw)
+        if not isinstance(entries, list):
+            raise ValueError("expected a JSON array of rules")
+    except Exception as e:
+        app.log.warning("Failed to parse SQUELCH_RULES: %s", e)
+        return rules
+    for i, rule in enumerate(entries):
+        try:
             r = {"type": rule.get("type", ""), "label": rule.get("label", ""), "enabled": True}
             if r["type"] == "service":
                 r["port"] = rule.get("port")
@@ -42,13 +50,31 @@ if _squelch_raw:
                 r["regex"] = re.compile(rule.get("pattern", ""), re.IGNORECASE)
             elif r["type"] == "decision":
                 r["value"] = rule.get("value", "")
-            SQUELCH_RULES.append(r)
-        app.log.info("Loaded %d squelch rules", len(SQUELCH_RULES))
-    except Exception as e:
-        app.log.warning("Failed to parse SQUELCH_RULES: %s", e)
+            rules.append(r)
+        except Exception as e:
+            app.log.warning("Failed to parse SQUELCH_RULES: rule %d skipped: %s", i + 1, e)
+    return rules
+
+
+SQUELCH_RULES = []
+_squelch_raw = app.env("SQUELCH_RULES", "").strip()
+if _squelch_raw:
+    SQUELCH_RULES = parse_squelch_rules(_squelch_raw)
+    app.log.info("Loaded %d squelch rules", len(SQUELCH_RULES))
 
 # Runtime-managed squelch (toggleable via API)
 squelch_state = {"rules": list(SQUELCH_RULES), "squelched_count": 0}
+
+
+def squelch_rules_view():
+    """The current rule list as the dashboard shows it."""
+    return [{"type": r["type"], "label": r.get("label", ""), "enabled": r.get("enabled", True)}
+            for r in squelch_state["rules"]]
+
+
+# The dashboard reads the rule list from the state: keep it current from the
+# start and after every add / toggle / remove, not only after a poll.
+app.update_state({"squelch_rules": squelch_rules_view()})
 
 
 def is_squelched(flow, src_name, dst_name, svc_port, svc_proto, decision):
@@ -221,7 +247,7 @@ def poll_traffic(pce):
         "blocked_flows": sorted(blocked, key=lambda x: x["connections"], reverse=True)[:50],
         "policy_decisions": dict(decisions),
         "sankey_links": sankey,
-        "squelch_rules": [{"type": r["type"], "label": r.get("label", ""), "enabled": r.get("enabled", True)} for r in squelch_state["rules"]],
+        "squelch_rules": squelch_rules_view(),
         "error": None,
     })
 
@@ -267,6 +293,7 @@ def add_squelch(request):
     elif r["type"] == "decision":
         r["value"] = rule.get("value", "")
     squelch_state["rules"].append(r)
+    app.update_state({"squelch_rules": squelch_rules_view()})
     app.log.info("Added squelch rule: %s (%s)", r["type"], r.get("label", ""))
     return {"status": "added", "total_rules": len(squelch_state["rules"])}
 
@@ -277,6 +304,7 @@ def toggle_squelch(request):
     if idx is None or idx < 0 or idx >= len(squelch_state["rules"]):
         return {"error": "invalid index"}, 400
     squelch_state["rules"][idx]["enabled"] = not squelch_state["rules"][idx].get("enabled", True)
+    app.update_state({"squelch_rules": squelch_rules_view()})
     return {"index": idx, "enabled": squelch_state["rules"][idx]["enabled"]}
 
 
@@ -286,6 +314,7 @@ def remove_squelch(request):
     if idx is None or idx < 0 or idx >= len(squelch_state["rules"]):
         return {"error": "invalid index"}, 400
     removed = squelch_state["rules"].pop(idx)
+    app.update_state({"squelch_rules": squelch_rules_view()})
     app.log.info("Removed squelch rule: %s", removed.get("label", removed["type"]))
     return {"status": "removed", "total_rules": len(squelch_state["rules"])}
 

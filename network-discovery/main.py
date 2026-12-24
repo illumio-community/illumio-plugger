@@ -28,6 +28,9 @@ app = Plugin("network-discovery")
 # Config
 # ---------------------------------------------------------------------------
 POLL_INTERVAL = max(300, int(app.env("POLL_INTERVAL", "3600")))
+# The SDK's @app.poll reads POLL_INTERVAL from the environment itself; hand it
+# the value with the 300 s minimum applied, so the minimum is really enforced.
+os.environ["POLL_INTERVAL"] = str(POLL_INTERVAL)
 LOOKBACK_HOURS = int(app.env("LOOKBACK_HOURS", "24"))
 MAX_RESULTS = int(app.env("MAX_RESULTS", "10000"))
 INTERNAL_SUBNETS_STR = app.env("INTERNAL_SUBNETS", "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16")
@@ -353,6 +356,7 @@ def scan_traffic(pce):
         created = 0
         labeled = 0
         activity = []
+        failed_ips = set()  # IPs whose workload create call failed in this scan
         now_iso = datetime.now(timezone.utc).isoformat()
 
         for hostname, ips in hostname_groups.items():
@@ -402,6 +406,7 @@ def scan_traffic(pce):
                             "hostname": hostname,
                             "detail": f"HTTP {resp.status_code}: {resp.text[:200]}",
                         })
+                        failed_ips.update(ips)
                         app.log.warning("Failed to create %s: HTTP %d", hostname, resp.status_code)
                 except Exception as e:
                     activity.append({
@@ -411,6 +416,7 @@ def scan_traffic(pce):
                         "hostname": hostname,
                         "detail": str(e),
                     })
+                    failed_ips.update(ips)
             else:
                 activity.append({
                     "timestamp": now_iso,
@@ -429,8 +435,8 @@ def scan_traffic(pce):
             status = "exists"
             if ip in created_workload_ips:
                 status = "created"
-            elif hostname and MODE == "auto-create":
-                status = "created"
+            elif ip in failed_ips:
+                status = "failed"
             elif hostname:
                 status = "pending"
             elif ip in new_ips:

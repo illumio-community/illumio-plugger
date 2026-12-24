@@ -6,9 +6,11 @@ Provides a REST API to isolate (quarantine) and release workloads
 on the Illumio PCE. Designed for integration with EDR, SOAR, and
 manual incident response.
 
-Isolation methods:
-  - enforcement: Change workload to full enforcement with no rules (deny all)
-  - deny_rule: Create explicit deny-all rules for the workload
+Isolation method:
+  - enforcement: Change workload to full enforcement (the only method implemented)
+
+Isolation records and the audit log are kept in STATE_FILE (default
+/data/isolator_state.json) so auto-release and restore survive a restart.
 
 API:
   POST /api/isolate       — isolate a workload
@@ -40,11 +42,16 @@ log = logging.getLogger("workload-isolator")
 # Config
 # ---------------------------------------------------------------------------
 AUTH_TOKEN = os.environ.get("AUTH_TOKEN", "")
-ISOLATION_METHOD = os.environ.get("ISOLATION_METHOD", "enforcement")
+ISOLATION_METHOD = os.environ.get("ISOLATION_METHOD", "enforcement").strip().lower() or "enforcement"
+if ISOLATION_METHOD != "enforcement":
+    log.warning("ISOLATION_METHOD=%s is not implemented — using 'enforcement'", ISOLATION_METHOD)
+    ISOLATION_METHOD = "enforcement"
 NOTIFICATION_WEBHOOK = os.environ.get("NOTIFICATION_WEBHOOK", "")
 DEFAULT_TTL = int(os.environ.get("DEFAULT_TTL", "0"))
 MAX_ISOLATED = int(os.environ.get("MAX_ISOLATED", "100"))
 HTTP_PORT = int(os.environ.get("HTTP_PORT", "8080"))
+STATE_FILE = os.environ.get("STATE_FILE", "/data/isolator_state.json")
+AUDIT_PERSIST_LIMIT = 1000  # audit entries kept on disk
 
 # ---------------------------------------------------------------------------
 # State
@@ -52,6 +59,51 @@ HTTP_PORT = int(os.environ.get("HTTP_PORT", "8080"))
 state_lock = threading.Lock()
 isolated_workloads = {}  # href -> isolation record
 audit_log = []  # list of all isolate/release events
+save_lock = threading.Lock()
+
+
+def save_state():
+    """Write isolation records and the audit log to STATE_FILE (best effort)."""
+    with state_lock:
+        data = {
+            "isolated": dict(isolated_workloads),
+            "audit_log": audit_log[-AUDIT_PERSIST_LIMIT:],
+        }
+    try:
+        with save_lock:
+            os.makedirs(os.path.dirname(STATE_FILE) or ".", exist_ok=True)
+            tmp = STATE_FILE + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(data, f, default=str)
+            os.replace(tmp, STATE_FILE)
+    except OSError as e:
+        log.warning("Could not save state to %s: %s", STATE_FILE, e)
+
+
+def load_state():
+    """Load isolation records and the audit log saved by an earlier run."""
+    try:
+        with open(STATE_FILE) as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return
+    except (OSError, ValueError) as e:
+        log.warning("Could not load state from %s: %s", STATE_FILE, e)
+        return
+    if not isinstance(data, dict):
+        log.warning("Ignoring state in %s: not a JSON object", STATE_FILE)
+        return
+    records = data.get("isolated")
+    events = data.get("audit_log")
+    with state_lock:
+        if isinstance(records, dict):
+            for href, record in records.items():
+                if isinstance(record, dict):
+                    isolated_workloads[href] = record
+        if isinstance(events, list):
+            audit_log.extend(e for e in events if isinstance(e, dict))
+        count = len(isolated_workloads)
+    log.info("Loaded %d isolation record(s) from %s", count, STATE_FILE)
 
 
 def get_pce():
@@ -146,10 +198,7 @@ def isolate_workload(pce, target, reason, source, ttl, dry_run=False):
         release_at = (datetime.now(timezone.utc) + timedelta(seconds=effective_ttl)).isoformat()
 
     try:
-        if ISOLATION_METHOD == "enforcement":
-            details = isolate_by_enforcement(pce, workload)
-        else:
-            details = isolate_by_enforcement(pce, workload)
+        details = isolate_by_enforcement(pce, workload)
 
         record = {
             "workload": hostname,
@@ -168,6 +217,7 @@ def isolate_workload(pce, target, reason, source, ttl, dry_run=False):
         with state_lock:
             isolated_workloads[href] = record
             audit_log.append({**record, "action": "isolate", "timestamp": now})
+        save_state()
 
         log.info("ISOLATED: %s (%s) — reason: %s, source: %s",
                  hostname, href, reason, source)
@@ -213,8 +263,7 @@ def release_workload(pce, target, reason=""):
         record = isolated_workloads[href]
 
     try:
-        if ISOLATION_METHOD == "enforcement":
-            release_by_enforcement(pce, workload, record)
+        release_by_enforcement(pce, workload, record)
 
         now = datetime.now(timezone.utc).isoformat()
         duration = ""
@@ -236,6 +285,7 @@ def release_workload(pce, target, reason=""):
                 "duration": duration,
                 "original_reason": record.get("reason", ""),
             })
+        save_state()
 
         log.info("RELEASED: %s — reason: %s, was isolated for: %s",
                  hostname, reason or "manual", duration)
@@ -329,6 +379,17 @@ body{background:#11111b;color:#cdd6f4;font-family:system-ui,sans-serif}
   </div>
 </div>
 
+<!-- API token (shown when the plugin answers 401) -->
+<div id="auth-box" style="display:none" class="bg-dark-800 rounded-xl border border-yellow-500/40 p-5 mb-6">
+  <h2 class="text-white font-semibold mb-1">API token required</h2>
+  <p class="text-xs text-gray-400 mb-3">This plugin runs with AUTH_TOKEN set. Enter the token to load the data and to isolate or release workloads. It is kept in this browser tab only.</p>
+  <div class="flex gap-3">
+    <input id="auth-token" type="password" autocomplete="off" placeholder="AUTH_TOKEN"
+           class="flex-1 bg-dark-900 border border-gray-600 rounded px-3 py-2 text-sm text-gray-300">
+    <button onclick="setToken()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded text-sm font-medium">Use token</button>
+  </div>
+</div>
+
 <!-- Quick Isolate Form -->
 <div class="bg-dark-800 rounded-xl border border-gray-700 p-5 mb-6">
   <h2 class="text-white font-semibold mb-3">Quick Isolate</h2>
@@ -403,6 +464,25 @@ body{background:#11111b;color:#cdd6f4;font-family:system-ui,sans-serif}
 <script>
 const BASE=(()=>{const m=window.location.pathname.match(/^\/plugins\/[^/]+\/ui/);return m?m[0]:''})();
 
+// AUTH_TOKEN entered by the operator: kept in sessionStorage (this tab only), never in the page source.
+const TOKEN_KEY='workload-isolator-token';
+let TOKEN='';
+try{TOKEN=sessionStorage.getItem(TOKEN_KEY)||''}catch(e){}
+function showAuth(needed){document.getElementById('auth-box').style.display=needed?'':'none'}
+function setToken(){
+  const el=document.getElementById('auth-token');
+  TOKEN=el.value.trim();
+  el.value='';
+  try{sessionStorage.setItem(TOKEN_KEY,TOKEN)}catch(e){}
+  fetchData();
+}
+function api(path,opts){
+  opts=opts||{};
+  opts.headers=Object.assign({},opts.headers||{});
+  if(TOKEN)opts.headers['X-Auth-Token']=TOKEN;
+  return fetch(BASE+path,opts);
+}
+
 function timeAgo(ts){if(!ts)return'—';const d=(Date.now()-new Date(ts).getTime())/1000;if(d<60)return'just now';if(d<3600)return Math.floor(d/60)+'m ago';if(d<86400)return Math.floor(d/3600)+'h ago';return Math.floor(d/86400)+'d ago'}
 
 function update(d){
@@ -440,7 +520,12 @@ function update(d){
 }
 
 async function fetchData(){
-  try{const r=await fetch(BASE+'/api/state');update(await r.json())}catch(e){}
+  try{
+    const r=await api('/api/state');
+    if(r.status===401){showAuth(true);return}
+    showAuth(false);
+    update(await r.json());
+  }catch(e){}
 }
 
 async function quickIsolate(){
@@ -448,7 +533,8 @@ async function quickIsolate(){
   const reason=document.getElementById('isolate-reason').value.trim();
   if(!target){alert('Enter a hostname or IP');return}
   try{
-    const r=await fetch(BASE+'/api/isolate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target,reason:reason||'Manual isolation from dashboard',source:'dashboard'})});
+    const r=await api('/api/isolate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target,reason:reason||'Manual isolation from dashboard',source:'dashboard'})});
+    if(r.status===401){showAuth(true);alert('Unauthorized: enter the API token first');return}
     const d=await r.json();
     alert(d.status==='isolated'?'Isolated: '+d.workload:'Error: '+(d.error||d.status));
     document.getElementById('isolate-target').value='';
@@ -460,7 +546,8 @@ async function quickIsolate(){
 async function releaseWorkload(hostname){
   if(!confirm('Release '+hostname+'?'))return;
   try{
-    const r=await fetch(BASE+'/api/release',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:hostname,reason:'Released from dashboard'})});
+    const r=await api('/api/release',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:hostname,reason:'Released from dashboard'})});
+    if(r.status===401){showAuth(true);alert('Unauthorized: enter the API token first');return}
     const d=await r.json();
     alert(d.status==='released'?'Released: '+d.workload+' ('+d.duration+')':'Error: '+(d.error||d.status));
     fetchData();
@@ -489,7 +576,7 @@ class IsolatorHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ct)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Auth-Token")
         self.end_headers()
         if isinstance(body, str):
             body = body.encode()
@@ -508,6 +595,11 @@ class IsolatorHandler(BaseHTTPRequestHandler):
         auth = self.headers.get("Authorization", "")
         if auth.startswith("Bearer "):
             return auth[7:] == AUTH_TOKEN
+        # The dashboard sends the token in its own header: behind the plugger
+        # proxy an Authorization header or ?token= is taken for a plugger API key.
+        header_token = self.headers.get("X-Auth-Token", "")
+        if header_token:
+            return header_token == AUTH_TOKEN
         # Also check query param
         parsed = urlparse(self.path)
         from urllib.parse import parse_qs
@@ -529,6 +621,9 @@ class IsolatorHandler(BaseHTTPRequestHandler):
             self._send(200, json.dumps({"status": "healthy"}))
 
         elif path == "/api/state":
+            if not self._check_auth():
+                self._send(401, json.dumps({"error": "Unauthorized"}))
+                return
             with state_lock:
                 data = {
                     "isolated": list(isolated_workloads.values()),
@@ -606,7 +701,8 @@ class IsolatorHandler(BaseHTTPRequestHandler):
             results = []
             for t in targets:
                 r = isolate_workload(self.pce, t, reason=body.get("reason", ""),
-                                     source=body.get("source", "api-bulk"), ttl=body.get("ttl", 0))
+                                     source=body.get("source", "api-bulk"), ttl=body.get("ttl", 0),
+                                     dry_run=body.get("dry_run", False))
                 results.append(r)
             self._send(200, json.dumps({"results": results}, default=str))
 
@@ -626,6 +722,8 @@ def main():
 
     if not AUTH_TOKEN:
         log.warning("AUTH_TOKEN not set — API is unauthenticated!")
+
+    load_state()
 
     pce = get_pce()
     IsolatorHandler.pce = pce

@@ -1,6 +1,6 @@
 apiVersion: plugger/v1
 name: workload-isolator
-version: 0.1.0
+version: 0.1.1
 image: plugger-workload-isolator:latest
 access: readwrite
 
@@ -14,9 +14,15 @@ env:
   - name: ISOLATION_METHOD
     required: false
     default: "enforcement"
+  - name: NOTIFICATION_WEBHOOK
+    required: false
+    default: ""
   - name: DEFAULT_TTL
     required: false
     default: "0"
+  - name: MAX_ISOLATED
+    required: false
+    default: "100"
   - name: PCE_TLS_SKIP_VERIFY
     required: false
     default: "true"

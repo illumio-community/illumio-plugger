@@ -69,7 +69,7 @@ See the provider-specific sections below. Once configured, set `MODE=sync` to st
 | `SCAN_INTERVAL` | `3600` | Seconds between sync cycles (default: 1 hour) |
 | `GROUP_BY` | `app,env` | Comma-separated label keys to group applications by |
 | `NAMING_PATTERN` | `{app}-{env}` | Template for ZTNA application names (uses label values) |
-| `PORT_SOURCE` | `traffic` | Where to discover ports: `traffic` (from flow data). `policy` is not used by the plugin at present — any value other than `traffic` turns port discovery off |
+| `PORT_SOURCE` | `traffic` | Where to discover ports: `traffic` (from flow data) is the only source implemented. Any other value turns port discovery off; a warning is logged at startup |
 | `LOOKBACK_HOURS` | `168` | Hours of traffic history to analyze for port discovery (default: 7 days) |
 | `LABEL_FILTER` | _(empty)_ | JSON object to filter which workloads to include |
 | `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS certificate verification for the PCE |
@@ -161,7 +161,6 @@ ZPA_CLIENT_ID=your-client-id
 ZPA_CLIENT_SECRET=your-client-secret
 ZPA_CUSTOMER_ID=123456789
 ZPA_VANITY_DOMAIN=myorg                 # For OneAPI auth (leave empty for legacy)
-ZPA_CLOUD=PRODUCTION                     # Not used by the plugin at present (see ZPA Cloud Endpoints)
 ZPA_CONNECTOR_GROUP_ID=abc-def-123       # Sent as the segment's serverGroups id
 ```
 
@@ -182,7 +181,7 @@ Application Segment: "illumio-hrapp-prod"
 
 ### ZPA Cloud Endpoints
 
-`ZPA_CLOUD` is not used by the plugin at present. The endpoints are fixed:
+The plugin talks to the ZPA production cloud only. The endpoints are fixed:
 
 | Auth | Auth URL | API URL |
 |------|----------|---------|
@@ -294,7 +293,7 @@ Application: "illumio-hrapp-prod"
 
 - Private destinations require a **Cloudflare Tunnel** connected to the network where Illumio workloads live
 - Users must have the **WARP client** installed to access private applications
-- The plugin sends at most 100 destinations per application (every IP × every port, in that order); destinations beyond 100 are dropped — split large groups with `GROUP_BY` or `LABEL_FILTER`
+- The plugin sends at most 100 destinations per application (every IP × every port, in that order); destinations beyond 100 are dropped and a warning is logged — split large groups with `GROUP_BY` or `LABEL_FILTER`
 - Access Policies (who can access) must be configured separately in the Cloudflare dashboard after apps are created
 
 ---

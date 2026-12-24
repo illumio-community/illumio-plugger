@@ -7,8 +7,6 @@ COPY ai_advisor.py /app/ai_advisor.py
 COPY plugger_report.py /app/plugger_report.py
 COPY .plugger/metadata.yaml /.plugger/metadata.yaml
 COPY plugin.yaml /.plugger/plugin.yaml
-ARG VERSION=0.1.0
-RUN sed -i "s/^  version: .*/  version: \"${VERSION}\"/" /.plugger/metadata.yaml || true
 RUN mkdir -p /data/reports && chown -R plugin:plugin /data
 USER plugin
 WORKDIR /app

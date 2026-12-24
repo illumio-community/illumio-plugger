@@ -256,7 +256,6 @@ class ZscalerProvider:
         self.client_secret = os.environ.get("ZPA_CLIENT_SECRET", "")
         self.customer_id = os.environ.get("ZPA_CUSTOMER_ID", "")
         self.vanity_domain = os.environ.get("ZPA_VANITY_DOMAIN", "")
-        self.cloud = os.environ.get("ZPA_CLOUD", "PRODUCTION")
         self.connector_group_id = os.environ.get("ZPA_CONNECTOR_GROUP_ID", "")
         self.token = None
         self.base_url = "https://config.private.zscaler.com"
@@ -417,6 +416,17 @@ class NetskopeProvider:
 # ZTNA Provider: Cloudflare Access
 # ---------------------------------------------------------------------------
 
+CF_MAX_DESTINATIONS = 100  # destinations sent per Cloudflare application
+
+
+def cut_destinations(destinations, app_name):
+    """Keep the first CF_MAX_DESTINATIONS destinations and say so when some are dropped."""
+    if len(destinations) > CF_MAX_DESTINATIONS:
+        log.warning("Cloudflare application illumio-%s: %d destinations (IPs x ports), only the first %d are sent",
+                    app_name, len(destinations), CF_MAX_DESTINATIONS)
+    return destinations[:CF_MAX_DESTINATIONS]
+
+
 class CloudflareProvider:
     name = "cloudflare"
 
@@ -454,7 +464,7 @@ class CloudflareProvider:
             "name": f"illumio-{app_def['name']}",
             "type": "self_hosted",
             "domain": f"{app_def['name']}.internal",
-            "destinations": destinations[:100],  # CF limit
+            "destinations": cut_destinations(destinations, app_def["name"]),
             "session_duration": "24h",
         }
 
@@ -471,7 +481,7 @@ class CloudflareProvider:
             for p in app_def["udp_ports"]:
                 destinations.append({"type": "private", "cidr": cidr, "l4_protocol": "udp", "port_range": str(p)})
 
-        body = {"destinations": destinations[:100]}
+        body = {"destinations": cut_destinations(destinations, app_def["name"])}
         resp = requests.put(self._url(f"/access/apps/{app_id}"), headers=self._headers(), json=body)
         resp.raise_for_status()
         return resp.json().get("result", {})
@@ -907,6 +917,9 @@ def main():
     log.info("ZTNA Sync starting...")
     log.info("Config: provider=%s, mode=%s, group_by=%s, interval=%ds",
              ZTNA_PROVIDER, MODE, GROUP_BY, SCAN_INTERVAL)
+    if PORT_SOURCE != "traffic":
+        log.warning("PORT_SOURCE=%s is not implemented (only 'traffic' is) — no ports will be discovered",
+                    PORT_SOURCE)
 
     pce = get_pce()
     provider = get_provider()

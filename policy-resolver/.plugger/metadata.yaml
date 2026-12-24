@@ -15,7 +15,7 @@ config:
     type: int
     default: "3600"
   - name: RESOLVE_DRAFT
-    description: "Also resolve draft policy (true/false)"
+    description: "Resolve draft policy instead of active (true/false)"
     required: false
     type: bool
     default: "false"
@@ -32,7 +32,7 @@ volumes:
 
 info:
   title: Policy Resolver
-  version: "0.1.0"
+  version: "0.1.1"
   description: "Resolve Illumio label-based policy into concrete IP-level firewall rules — JSON export for firewall teams, searchable dashboard for cut-and-paste"
   author: Illumio
   license: Apache-2.0

@@ -156,8 +156,7 @@ Each sync cycle:
    history chart.
 
 The poller runs this cycle every `SYNC_INTERVAL` seconds in a background
-thread. At container startup two syncs run at the same time: the poller's
-first cycle and a direct call.
+thread; its first cycle runs immediately at container startup.
 
 Sync state (`sync_state`) is kept **in memory only** — it resets on
 container restart. There is no persistent volume for this plugin.
@@ -172,8 +171,7 @@ Open the plugin's UI port (proxied by the plugger dashboard) to see:
   (`connected`, `dry-run (no PALO_HOST)`, or an error string) and a
   **Sync Now** button.
 - **Stat tiles** — workloads synced, IPs registered, unique tags, total
-  syncs since startup. "Workloads synced" counts interface addresses: a
-  workload with several addresses is counted once per address.
+  syncs since startup.
 - **Tags by IP Count** — horizontal bar chart of the top tags by number
   of IPs carrying them.
 - **Sync History** — line chart of IPs and tags registered over the

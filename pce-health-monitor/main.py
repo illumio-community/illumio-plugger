@@ -273,12 +273,9 @@ def main():
 
     port = int(os.environ.get("HTTP_PORT", "8080"))
 
-    # Start health poller in background
+    # Start health poller in background; its first cycle is the check at startup
     poller = threading.Thread(target=poller_loop, daemon=True)
     poller.start()
-
-    # Run initial check immediately
-    check_pce_health()
 
     # Start HTTP server
     server = HTTPServer(("0.0.0.0", port), HealthHandler)

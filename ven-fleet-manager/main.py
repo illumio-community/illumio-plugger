@@ -10,10 +10,10 @@ analysis, VEN version distribution, agent health, and batch progression API.
 import json
 import logging
 import os
+import re
 import signal
 import sys
 import threading
-import time
 from collections import Counter, defaultdict
 from datetime import datetime, timezone, timedelta
 from http.server import HTTPServer, BaseHTTPRequestHandler
@@ -45,11 +45,13 @@ fleet_state = {
 
 label_cache = {}  # href -> {key, value}
 
+# Set to wake the poller for a scan before SCAN_INTERVAL is over.
+scan_event = threading.Event()
+
 # ---------------------------------------------------------------------------
 # Config
 # ---------------------------------------------------------------------------
 SCAN_INTERVAL = max(300, int(os.environ.get("SCAN_INTERVAL", "3600")))
-OFFLINE_THRESHOLD_HOURS = int(os.environ.get("OFFLINE_THRESHOLD_HOURS", "24"))
 STALE_HEARTBEAT_HOURS = int(os.environ.get("STALE_HEARTBEAT_HOURS", "48"))
 TARGET_VEN_VERSION = os.environ.get("TARGET_VEN_VERSION", "")
 HTTP_PORT = int(os.environ.get("HTTP_PORT", "8080"))
@@ -143,6 +145,11 @@ def parse_iso(ts):
         return None
 
 
+def version_key(version):
+    """Sort key that compares VEN versions by their numbers: 22.5.10 > 22.5.9, 9.1 < 21.2."""
+    return tuple(int(n) for n in re.findall(r"\d+", version or ""))
+
+
 def get_agent_version(wl):
     agent = wl.get("agent") or {}
     status = agent.get("status") or {}
@@ -200,7 +207,6 @@ def get_compat_issues(health_items):
 
 def analyze_fleet(workloads, vens_data):
     now = datetime.now(timezone.utc)
-    offline_threshold = now - timedelta(hours=OFFLINE_THRESHOLD_HOURS)
     stale_threshold = now - timedelta(hours=STALE_HEARTBEAT_HOURS)
 
     # Determine target version
@@ -212,7 +218,7 @@ def analyze_fleet(workloads, vens_data):
     version_counts = Counter(all_versions)
     target_version = TARGET_VEN_VERSION
     if not target_version and version_counts:
-        target_version = max(version_counts.keys())
+        target_version = max(version_counts.keys(), key=version_key)
 
     # Core counters
     total = len(workloads)
@@ -429,8 +435,8 @@ def analyze_fleet(workloads, vens_data):
             "os_breakdown": dict(info["os_breakdown"]),
         }
 
-    oldest_version = min(version_counts.keys()) if version_counts else ""
-    newest_version = max(version_counts.keys()) if version_counts else ""
+    oldest_version = min(version_counts.keys(), key=version_key) if version_counts else ""
+    newest_version = max(version_counts.keys(), key=version_key) if version_counts else ""
 
     # Upgrade readiness
     on_target = version_counts.get(target_version, 0) if target_version else 0
@@ -569,22 +575,25 @@ def run_scan(pce):
             fleet_state["scanning"] = False
 
 
+def request_scan():
+    """Ask the poller to scan now instead of at the end of SCAN_INTERVAL."""
+    with state_lock:
+        fleet_state["scan_requested"] = True
+    scan_event.set()
+
+
 def poller_loop(pce):
     while True:
         try:
+            scan_event.clear()
             with state_lock:
-                requested = fleet_state["scan_requested"]
-                if requested:
-                    fleet_state["scan_requested"] = False
-
-            if requested:
-                run_scan(pce)
-            else:
-                run_scan(pce)
+                fleet_state["scan_requested"] = False
+            run_scan(pce)
         except Exception:
             log.exception("Scan loop error")
 
-        time.sleep(SCAN_INTERVAL)
+        # Sleep until the next cycle, or until a scan is requested.
+        scan_event.wait(timeout=SCAN_INTERVAL)
 
 
 # ---------------------------------------------------------------------------
@@ -600,7 +609,8 @@ VALID_PROGRESSIONS = {
 FILTER_MAP = {
     "idle_compat_pass": lambda fleet: fleet["progression"]["idle_compat_pass"],
     "idle_compat_fail": lambda fleet: fleet["progression"]["idle_compat_fail"],
-    "idle_compat_unknown": lambda fleet: (
+    "idle_compat_unknown": lambda fleet: fleet["progression"]["idle_compat_unknown"],
+    "idle_no_known_issues": lambda fleet: (
         fleet["progression"]["idle_compat_pass"] +
         fleet["progression"]["idle_compat_unknown"]
     ),
@@ -701,8 +711,7 @@ def batch_progress(pce, fleet, body):
             fail_count += 1
 
     # Trigger re-scan after batch operation
-    with state_lock:
-        fleet_state["scan_requested"] = True
+    request_scan()
 
     return {
         "progressed": success_count,
@@ -849,7 +858,7 @@ body{background:#11111b;color:#cdd6f4;font-family:system-ui,-apple-system,sans-s
           <div class="flex items-center gap-2">
             <select id="idle-progress-mode" class="flex-1 bg-dark-900 text-sm border border-gray-600 rounded px-3 py-1.5 text-gray-300">
               <option value="idle_compat_pass">Only compatible (compat pass)</option>
-              <option value="idle_compat_unknown">No known issues (pass + unknown)</option>
+              <option value="idle_no_known_issues">No known issues (pass + unknown)</option>
               <option value="idle_all">Force all (despite compat issues)</option>
             </select>
             <button onclick="idleToVisibility(false)" class="px-3 py-1.5 text-sm rounded bg-dark-900 border border-gray-600 hover:bg-dark-800 text-gray-300 transition">Preview</button>
@@ -1163,7 +1172,7 @@ function renderAll(data){
     const p=f.progression;
     let c=0;
     if(mode==='idle_compat_pass')c=(p.idle_compat_pass||[]).length;
-    else if(mode==='idle_compat_unknown')c=(p.idle_compat_pass||[]).length+(p.idle_compat_unknown||[]).length;
+    else if(mode==='idle_no_known_issues')c=(p.idle_compat_pass||[]).length+(p.idle_compat_unknown||[]).length;
     else c=(p.idle_compat_pass||[]).length+(p.idle_compat_fail||[]).length+(p.idle_compat_unknown||[]).length;
     document.getElementById('qa-idle-pass-count').textContent=c;
     document.getElementById('idle-preview').classList.add('hidden');
@@ -1425,7 +1434,7 @@ async function idleToVisibility(apply){
     if(result.error){alert('Error: '+result.error);return;}
     if(!apply){
       preview.classList.remove('hidden');
-      const modeLabel={idle_compat_pass:'compat pass only',idle_compat_unknown:'pass + unknown (no known failures)',idle_all:'ALL idle (including compat failures)'}[mode]||mode;
+      const modeLabel={idle_compat_pass:'compat pass only',idle_no_known_issues:'pass + unknown (no known failures)',idle_all:'ALL idle (including compat failures)'}[mode]||mode;
       let html='<div class="font-medium text-gray-400 mb-1">Preview ('+modeLabel+'): '+result.would_progress+' would move, '+result.would_skip+' skipped</div>';
       if(result.eligible&&result.eligible.length){
         html+='<div class="max-h-32 overflow-y-auto mt-1"><table class="w-full"><tbody>';
@@ -1437,7 +1446,7 @@ async function idleToVisibility(apply){
       }
       preview.innerHTML=html;
     }else{
-      const modeLabel={idle_compat_pass:'compat pass only',idle_compat_unknown:'pass + unknown',idle_all:'ALL (forced)'}[mode]||mode;
+      const modeLabel={idle_compat_pass:'compat pass only',idle_no_known_issues:'pass + unknown',idle_all:'ALL (forced)'}[mode]||mode;
       if(!confirm('Move '+result.would_progress+' workload(s) to Visibility Only?\nMode: '+modeLabel+'\n\nThis will modify enforcement mode on your PCE.'))return;
       const applyResp=await fetch(BASE+'/api/progress',{
         method:'POST',headers:{'Content-Type':'application/json'},
@@ -1622,7 +1631,7 @@ class FleetHandler(BaseHTTPRequestHandler):
                 if fleet_state["scanning"]:
                     self._send(409, json.dumps({"error": "Scan already in progress"}))
                     return
-                fleet_state["scan_requested"] = True
+            request_scan()
             self._send(200, json.dumps({"status": "scan_requested"}))
 
         elif path == "/api/progress":
@@ -1654,8 +1663,8 @@ def main():
     global pce_client
 
     log.info("VEN Fleet Manager starting...")
-    log.info("Config: scan_interval=%ds, offline_threshold=%dh, stale_heartbeat=%dh, target_version=%s",
-             SCAN_INTERVAL, OFFLINE_THRESHOLD_HOURS, STALE_HEARTBEAT_HOURS, TARGET_VEN_VERSION or "(auto)")
+    log.info("Config: scan_interval=%ds, stale_heartbeat=%dh, target_version=%s",
+             SCAN_INTERVAL, STALE_HEARTBEAT_HOURS, TARGET_VEN_VERSION or "(auto)")
 
     pce_client = get_pce()
     log.info("Connected to PCE: %s", pce_client.base_url)

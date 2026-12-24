@@ -14,18 +14,13 @@ config:
     required: false
     type: int
     default: "3600"
-  - name: OFFLINE_THRESHOLD_HOURS
-    description: Hours offline to flag as concerning
-    required: false
-    type: int
-    default: "24"
   - name: STALE_HEARTBEAT_HOURS
     description: Hours since heartbeat to flag as stale
     required: false
     type: int
     default: "48"
   - name: TARGET_VEN_VERSION
-    description: Target VEN version for upgrade readiness (empty = auto-detect latest)
+    description: Target VEN version for upgrade readiness (empty = the highest version found in the fleet)
     required: false
     type: string
     default: ""
@@ -42,7 +37,7 @@ volumes:
 
 info:
   title: VEN Fleet Manager
-  version: "0.1.0"
+  version: "0.1.1"
   description: "Fleet-level VEN visibility — version distribution, enforcement progression, compatibility checks, coverage gaps, agent health, upgrade readiness"
   author: Illumio
   license: Apache-2.0

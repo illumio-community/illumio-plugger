@@ -1,6 +1,6 @@
 apiVersion: plugger/v1
 name: vcenter-sync
-version: 0.1.0
+version: 0.1.1
 image: plugger-vcenter-sync:latest
 access: readwrite
 
@@ -15,12 +15,33 @@ env:
   - name: VCENTER_PASSWORD
     required: true
     secret: true
+  - name: VCENTER_PORT
+    required: false
+    default: "443"
+  - name: VCENTER_SSL_VERIFY
+    required: false
+    default: "false"
   - name: MODE
     required: false
     default: "analytics"
   - name: SYNC_INTERVAL
     required: false
     default: "3600"
+  - name: TAG_MAPPING
+    required: false
+    default: ""
+  - name: FOLDER_TO_LABEL
+    required: false
+    default: "false"
+  - name: FOLDER_MAPPING
+    required: false
+    default: ""
+  - name: SKIP_TEMPLATES
+    required: false
+    default: "true"
+  - name: POWER_STATE_FILTER
+    required: false
+    default: "all"
   - name: PCE_TLS_SKIP_VERIFY
     required: false
     default: "true"

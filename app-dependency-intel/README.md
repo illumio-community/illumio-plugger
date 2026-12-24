@@ -17,7 +17,6 @@ plugger install app-dependency-intel
 | `LOOKBACK_DAYS` | `30` | Days of traffic history to analyze for dependencies |
 | `MAX_FLOWS` | `200000` | Maximum traffic flows to process per scan |
 | `SCAN_INTERVAL` | `3600` | Seconds between analysis runs (minimum 300) |
-| `GROUP_BY` | `app,env` | Label keys for application grouping (comma-separated). Not used by the plugin at present: applications are always grouped by `app\|env` |
 | `HUB_THRESHOLD` | `4` | Minimum consumers to flag a provider as an infrastructure hub |
 | `SPOF_THRESHOLD` | `1` | Maximum provider workloads before SPOF warning triggers |
 | `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS certificate verification |

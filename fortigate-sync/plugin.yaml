@@ -1,6 +1,6 @@
 apiVersion: plugger/v1
 name: fortigate-sync
-version: 0.1.0
+version: 0.1.1
 image: plugger-fortigate-sync:latest
 access: readonly
 
@@ -10,21 +10,33 @@ schedule:
 env:
   - name: FG_HOST
     required: true
+  - name: FG_RSSO_PORT
+    required: false
+    default: "1813"
   - name: FG_RSSO_SECRET
     required: true
     secret: true
   - name: FG_API_TOKEN
     required: false
     secret: true
+  - name: FG_VDOM
+    required: false
+    default: "root"
   - name: SYNC_MODE
     required: false
     default: "rsso"
   - name: SYNC_INTERVAL
     required: false
     default: "300"
+  - name: LABEL_GROUPS
+    required: false
+    default: ""
   - name: DEFAULT_RSSO_GROUP
     required: false
     default: "ILLUMIO_WORKLOADS"
+  - name: ADDRESS_PREFIX
+    required: false
+    default: "illumio-"
   - name: PCE_TLS_SKIP_VERIFY
     required: false
     default: "true"

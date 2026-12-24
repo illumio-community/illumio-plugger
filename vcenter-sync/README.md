@@ -24,11 +24,11 @@ VMware is the most common hypervisor in enterprise. Thousands of VMs that may no
 | Mode | Direction | What It Does |
 |------|-----------|-------------|
 | `analytics` (default) | Read-only | Discovers VMs, shows tag mapping, previews what would sync |
-| `import` | vCenter → PCE | Creates unmanaged workloads for unmatched VMs + applies labels from tags/folders, updates labels on matched workloads |
-| `export` | PCE → vCenter | Pushes Illumio labels as vCenter tags on matched VMs |
+| `import` (alias `vcenter-to-illumio`) | vCenter → PCE | Creates unmanaged workloads for unmatched VMs + applies labels from tags/folders, updates labels on matched workloads |
+| `export` (alias `illumio-to-vcenter`) | PCE → vCenter | Pushes Illumio labels as vCenter tags on matched VMs |
 | `bidirectional` | Both | Import + export in one cycle |
 
-Any other `MODE` value writes nothing and behaves like `analytics`.
+Any other `MODE` value is logged as unknown and treated as `analytics`.
 
 ## Configuration
 
@@ -37,17 +37,15 @@ Any other `MODE` value writes nothing and behaves like `analytics`.
 | `VCENTER_HOST` | _(required)_ | vCenter Server hostname or IP |
 | `VCENTER_USER` | _(required)_ | Username (e.g., `administrator@vsphere.local`) |
 | `VCENTER_PASSWORD` | _(required)_ | Password |
-| `VCENTER_PORT` | `443` | vCenter port for the inventory (pyVmomi) connection; the tag REST API always uses 443 |
-| `VCENTER_SSL_VERIFY` | `false` | Not used by the plugin at present — the vCenter TLS certificate is never verified |
-| `MODE` | `analytics` | `analytics`, `import`, `export`, `bidirectional` |
+| `VCENTER_PORT` | `443` | vCenter HTTPS port (inventory connection and tag REST API) |
+| `VCENTER_SSL_VERIFY` | `false` | Verify the vCenter TLS certificate (inventory connection and tag REST API) |
+| `MODE` | `analytics` | `analytics`, `import` (or `vcenter-to-illumio`), `export` (or `illumio-to-vcenter`), `bidirectional` |
 | `SYNC_INTERVAL` | `3600` | Seconds between sync cycles |
 | `TAG_MAPPING` | _(default)_ | JSON: vCenter tag category → Illumio label key (replaces the default mapping) |
-| `DEFAULT_TAG_MAPPING` | `true` | Not used by the plugin at present — the default mapping applies whenever `TAG_MAPPING` is empty |
-| `CREATE_UNMANAGED` | `true` | Not used by the plugin at present — `import` and `bidirectional` always create unmanaged workloads for unmatched VMs |
 | `FOLDER_TO_LABEL` | `false` | Derive labels from VM folder hierarchy |
-| `FOLDER_MAPPING` | `{"0": "env", "1": "role"}` | JSON: folder depth → Illumio label key (used when `FOLDER_TO_LABEL=true`) |
-| `VM_FILTER` | _(empty)_ | Not used by the plugin at present — all VMs are included |
+| `FOLDER_MAPPING` | _(default)_ | JSON: folder depth → Illumio label key, used when `FOLDER_TO_LABEL=true` (empty = `{"0": "env", "1": "role"}`) |
 | `SKIP_TEMPLATES` | `true` | Skip VM templates |
+| `POWER_STATE_FILTER` | `all` | Only include VMs in this power state: `all`, `poweredOn`, `poweredOff` or `suspended` |
 | `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS certificate verification for the PCE |
 
 ## Tag-to-Label Mapping

@@ -2,7 +2,7 @@
 
 PQC Scout is a new Plugger plugin. It works out the post-quantum crypto status of each workload and writes it to the PCE as a label in a custom dimension, `pqc`, so the status can be used in traffic queries, map grouping and policy scopes. The [README](README.md) describes it in full.
 
-It is published as a **preview**. It passes 69 tests against a simulated PCE and real quantum-sniffer output, but it has not yet run against a live PCE with real listeners. A lab PCE with simulated workloads cannot answer a probe, so this needs people with a real environment.
+It is published as a **preview**. It passes 70 tests against a simulated PCE and real quantum-sniffer output, but it has not yet run against a live PCE with real listeners. A lab PCE with simulated workloads cannot answer a probe, so this needs people with a real environment.
 
 ## What you need
 

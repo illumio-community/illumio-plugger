@@ -1,6 +1,6 @@
 apiVersion: plugger/v1
 name: usage-explorer
-version: 0.1.2
+version: 0.1.3
 image: plugger-usage-explorer:latest
 access: readonly
 

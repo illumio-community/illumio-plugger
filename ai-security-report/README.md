@@ -60,6 +60,6 @@ plugger install ai-security-report
 | GET | `/healthz` | Health check |
 | GET | `/api/report` | Latest report data |
 | GET | `/api/report/history` | Historical report list |
-| GET | `/api/report/{ts}` | Specific historical report; `{ts}` is a fragment of the report file name, e.g. `20261224_101112` |
+| GET | `/api/report/{ts}` | Specific historical report; `{ts}` is the report's `timestamp` from `/api/report/history`, or a fragment of the report file name, e.g. `20261224_101112` |
 | POST | `/api/scan` | Trigger immediate scan |
 | GET | `/api/config` | Configuration (no secrets) |

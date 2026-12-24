@@ -30,7 +30,7 @@ config:
     type: string
     default: "app,env"
   - name: PORT_SOURCE
-    description: "Source for port discovery: traffic or policy"
+    description: "Source for port discovery: traffic (PCE traffic flows) is the only one implemented; any other value turns port discovery off and is logged"
     required: false
     type: string
     default: "traffic"
@@ -69,11 +69,6 @@ config:
     required: false
     type: string
     default: ""
-  - name: ZPA_CLOUD
-    description: "Zscaler cloud: PRODUCTION, BETA, GOV, GOVUS, ZPATWO"
-    required: false
-    type: string
-    default: "PRODUCTION"
   - name: ZPA_CONNECTOR_GROUP_ID
     description: Pre-existing App Connector Group ID
     required: false
@@ -127,7 +122,7 @@ volumes:
 
 info:
   title: ZTNA Sync
-  version: "0.1.1"
+  version: "0.1.2"
   description: "Sync Illumio workloads to ZTNA application definitions — Zscaler ZPA, Netskope, Cloudflare Access, Cisco Secure Access"
   author: Illumio
   license: Apache-2.0

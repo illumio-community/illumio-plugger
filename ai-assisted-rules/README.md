@@ -1,7 +1,7 @@
 # ai-assisted-rules
 
 [![Plugin](https://img.shields.io/badge/plugger-ai--assisted--rules-blue)](https://illumio-community.github.io/illumio-plugger/)
-[![Version](https://img.shields.io/badge/version-0.2.1-green)]()
+[![Version](https://img.shields.io/badge/version-0.2.2-green)]()
 [![Mode](https://img.shields.io/badge/mode-daemon-orange)]()
 
 AI-powered policy engine for Illumio PCE. Analyzes blocked traffic, generates tiered rule suggestions, detects infrastructure patterns, models segmentation maturity, simulates breach radius, and provisions rules to PCE draft -- all from a single dashboard.
@@ -40,7 +40,7 @@ plugger install ai-assisted-rules
 | `AI_API_KEY` | No | _(empty)_ | API key for the AI provider (not needed for Ollama). |
 | `AI_MODEL` | No | _(auto)_ | Model name override. Defaults: `claude-sonnet-4-20250514` (Anthropic), `gpt-4o` (OpenAI), `llama3` (Ollama). |
 | `AI_BASE_URL` | No | _(empty)_ | Custom API endpoint. Required for Ollama: use an address reachable from inside the container (`localhost` is the plugin container itself). |
-| `MIN_FLOWS` | No | `10` | Minimum blocked flows to consider a pair significant (below this is classified as noise). Only affects the classification in `/api/report`. Not in the settings form; set with `plugger config ai-assisted-rules MIN_FLOWS=<n>`. |
+| `MIN_FLOWS` | No | `10` | Minimum blocked flows to consider a pair significant (below this is classified as noise). Only affects the classification in `/api/report`. |
 | `PCE_TLS_SKIP_VERIFY` | No | `true` | Skip TLS certificate verification for the PCE. |
 
 PCE connection variables (`PCE_HOST`, `PCE_PORT`, `PCE_ORG_ID`, `PCE_API_KEY`, `PCE_API_SECRET`) are injected automatically by Plugger.
@@ -99,7 +99,7 @@ The primary view. Each app|env pair gets a card showing:
 
 Cards with an intra-scope section have **Provision** buttons (Ringfence / Tiered / High) that create the ruleset as PCE draft policy with a single click. Extra-scope rules have no button; provision them with `POST /api/provision/inter/{index}/{tier}`.
 
-Risky services (FTP, Telnet, TFTP, MS-RPC, NetBIOS, SMB, RDP, VNC) are kept out of the tier rulesets (unless the scope has no other services). When you provision Tiered or High, they are provisioned as a separate "FOR REVIEW" ruleset; Ringfence does not create it.
+Risky services (FTP, Telnet, TFTP, MS-RPC, NetBIOS, SMB, RDP, VNC, WinRM) are kept out of the tier rulesets (unless the scope has no other services). When you provision Tiered or High, they are provisioned as a separate "FOR REVIEW" ruleset; Ringfence does not create it.
 
 ### Infrastructure
 
@@ -164,7 +164,7 @@ Overall score maps to a stage:
 Select any app|env from a live dropdown populated from PCE workloads. Click **Simulate** to compute the blast radius:
 
 - The plugin walks the policy graph outbound from the target, following all blocked traffic pairs and suggested rule connections.
-- Stops after 6 hops.
+- Stops at 5 hops deep.
 - Shows each reachable group with hop distance, services, and connection count.
 - Color-coded by hop distance: red (1 hop), orange (2), yellow (3), gray (4+).
 

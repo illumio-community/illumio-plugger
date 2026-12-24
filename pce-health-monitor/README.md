@@ -70,7 +70,7 @@ These flags accumulate across all three endpoints (once `reachable` or `authenti
 | `error` | An unexpected exception occurred in the check itself (bug/crash, not a normal HTTP failure) — surfaces in logs |
 | `unknown` | Initial state before the first check has completed |
 
-Two checks run at startup: the background thread's first cycle, and a direct call that completes before the HTTP server starts accepting the dashboard. After that the background thread repeats the check every `POLL_INTERVAL` seconds.
+A background thread runs the first check immediately at startup and repeats it every `POLL_INTERVAL` seconds. The HTTP server starts at the same time, so the dashboard can show `unknown` for a moment until that first check has completed.
 
 **Important nuance:** the container's own `/healthz` endpoint (used by plugger's `health.endpoint` restart check) always answers HTTP 200 as long as the Python process is alive. Its body is `{"live": true, "pce_status": "<status>"}` and carries the current PCE status, but plugger only looks at the status code. A `degraded` or `unreachable` PCE status will **not** trigger a plugger auto-restart; you have to look at the dashboard, `/api/health` or the `/healthz` body to see PCE-level problems.
 

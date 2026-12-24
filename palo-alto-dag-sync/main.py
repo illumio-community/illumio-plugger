@@ -262,13 +262,16 @@ def run_sync(pce):
 
         # Get IPs
         interfaces = wl.get("interfaces", [])
+        mapped = False
         for iface in interfaces:
             ip = iface.get("address", "")
             if ip and not ip.startswith("127.") and not ip.startswith("169.254."):
                 ip_tag_map[ip] = tags
                 for tag in tags:
                     tag_counts[tag] += 1
-                synced += 1
+                mapped = True
+        if mapped:
+            synced += 1    # one per workload, however many addresses it has
 
     log.info("Built %d IP-to-tag mappings from %d workloads (%d unique tags)",
              len(ip_tag_map), synced, len(tag_counts))
@@ -489,9 +492,9 @@ def main():
     else:
         log.warning("PALO_HOST not configured — running in dry-run mode (PCE data only)")
 
+    # The poller's first cycle is the sync at startup.
     poller = threading.Thread(target=poller_loop, args=(pce_client,), daemon=True)
     poller.start()
-    run_sync(pce_client)
 
     server = HTTPServer(("0.0.0.0", port), SyncHandler)
     log.info("Dashboard on http://0.0.0.0:%d", port)

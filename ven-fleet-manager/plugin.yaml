@@ -1,6 +1,6 @@
 apiVersion: plugger/v1
 name: ven-fleet-manager
-version: 0.1.0
+version: 0.1.1
 image: plugger-ven-fleet-manager:latest
 access: readwrite
 
@@ -11,12 +11,12 @@ env:
   - name: SCAN_INTERVAL
     required: false
     default: "3600"
-  - name: OFFLINE_THRESHOLD_HOURS
-    required: false
-    default: "24"
   - name: STALE_HEARTBEAT_HOURS
     required: false
     default: "48"
+  - name: TARGET_VEN_VERSION
+    required: false
+    default: ""
   - name: PCE_TLS_SKIP_VERIFY
     required: false
     default: "true"

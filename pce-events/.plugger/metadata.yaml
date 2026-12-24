@@ -8,12 +8,7 @@ ports:
     type: ui
     path: /
 
-config:
-  - name: PCE_EVENTS_CONFIG
-    description: Path to config.yaml inside the container (mounted via volume)
-    required: false
-    type: string
-    default: "/config/config.yaml"
+config: []
 
 volumes:
   - path: /config
@@ -22,7 +17,7 @@ volumes:
 
 info:
   title: PCE Events (Pretty Cool Events)
-  version: "0.1.1"
+  version: "0.1.2"
   description: Real-time PCE event monitoring with Slack, Teams, PagerDuty, Email, webhooks, and 10+ output plugins
   author: Alex Goller
   license: Apache-2.0

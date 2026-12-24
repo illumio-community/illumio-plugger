@@ -68,6 +68,11 @@ config:
     required: false
     type: bool
     default: "true"
+  - name: SYNC_IPLISTS
+    description: "Sync Infoblox networks to Illumio IP Lists (written in infoblox-to-illumio mode, previewed in analytics)"
+    required: false
+    type: bool
+    default: "true"
   - name: PCE_TLS_SKIP_VERIFY
     description: Skip TLS verification for PCE
     required: false
@@ -81,7 +86,7 @@ volumes:
 
 info:
   title: Infoblox IPAM Sync
-  version: "0.1.0"
+  version: "0.1.1"
   description: "Bi-directional sync between Illumio labels and Infoblox extensible attributes — enrich IPAM with segmentation context or label workloads from IPAM truth"
   author: Illumio
   license: Apache-2.0

@@ -10,8 +10,10 @@ tags.
 Modes:
   - analytics (default): Read-only -- discover VMs, show what labels WOULD be
     derived and what workloads WOULD be created, without touching the PCE.
-  - import: Create/update unmanaged workloads on the PCE from vCenter VMs.
-  - export: Push Illumio labels to vCenter as tags on matched VMs.
+  - import (alias vcenter-to-illumio): Create/update unmanaged workloads on
+    the PCE from vCenter VMs.
+  - export (alias illumio-to-vcenter): Push Illumio labels to vCenter as tags
+    on matched VMs.
   - bidirectional: Both import and export.
 
 NOTE: This plugin is UNTESTED against a live vCenter instance.
@@ -51,13 +53,34 @@ VCENTER_HOST = os.environ.get("VCENTER_HOST", "")
 VCENTER_USER = os.environ.get("VCENTER_USER", "")
 VCENTER_PASSWORD = os.environ.get("VCENTER_PASSWORD", "")
 VCENTER_PORT = int(os.environ.get("VCENTER_PORT", "443"))
+VCENTER_SSL_VERIFY = os.environ.get("VCENTER_SSL_VERIFY", "false").lower() in ("true", "1", "yes")
 
-MODE = os.environ.get("MODE", "analytics").lower()
+VALID_MODES = ("analytics", "import", "export", "bidirectional")
+MODE_ALIASES = {"vcenter-to-illumio": "import", "illumio-to-vcenter": "export"}
+
+
+def normalize_mode(value):
+    """Map a MODE setting to one of VALID_MODES (unknown values -> analytics)."""
+    mode = (value or "analytics").strip().lower()
+    mode = MODE_ALIASES.get(mode, mode)
+    if mode not in VALID_MODES:
+        log.warning("Unknown MODE '%s' — running in analytics mode (nothing is written)", value)
+        return "analytics"
+    return mode
+
+
+def power_state_matches(power, wanted):
+    """True when a VM power state passes POWER_STATE_FILTER (all | poweredOn | poweredOff | suspended)."""
+    wanted = (wanted or "all").strip().lower()
+    return wanted == "all" or str(power).lower() == wanted
+
+
+MODE = normalize_mode(os.environ.get("MODE", "analytics"))
 SYNC_INTERVAL = int(os.environ.get("SYNC_INTERVAL", "3600"))
 HTTP_PORT = int(os.environ.get("HTTP_PORT", "8080"))
 
-FOLDER_TO_LABEL = os.environ.get("FOLDER_TO_LABEL", "true").lower() in ("true", "1", "yes")
-POWER_STATE_FILTER = os.environ.get("POWER_STATE_FILTER", "all").lower()  # all | poweredOn | poweredOff
+FOLDER_TO_LABEL = os.environ.get("FOLDER_TO_LABEL", "false").lower() in ("true", "1", "yes")
+POWER_STATE_FILTER = os.environ.get("POWER_STATE_FILTER", "all")  # all | poweredOn | poweredOff | suspended
 SKIP_TEMPLATES = os.environ.get("SKIP_TEMPLATES", "true").lower() in ("true", "1", "yes")
 
 # Tag-to-label mapping: vCenter tag category name -> Illumio label key
@@ -211,9 +234,12 @@ def ensure_label(pce, key, value):
 
 def connect_vcenter():
     """Connect to vCenter via pyVmomi and return the ServiceInstance."""
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    context.check_hostname = False
-    context.verify_mode = ssl.CERT_NONE
+    if VCENTER_SSL_VERIFY:
+        context = ssl.create_default_context()
+    else:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
 
     si = SmartConnect(
         host=VCENTER_HOST,
@@ -266,7 +292,7 @@ def collect_vms(si):
                 continue
 
             power = str(vm.runtime.powerState) if vm.runtime else "unknown"
-            if POWER_STATE_FILTER != "all" and power != POWER_STATE_FILTER:
+            if not power_state_matches(power, POWER_STATE_FILTER):
                 continue
 
             # Primary IP
@@ -326,7 +352,7 @@ class VCenterRESTClient:
     """Thin wrapper around the vSphere REST API for tag operations."""
 
     def __init__(self, host, user, password, port=443):
-        self.base_url = f"https://{host}"
+        self.base_url = f"https://{host}" if int(port) == 443 else f"https://{host}:{port}"
         self.user = user
         self.password = password
         self.session_id = None
@@ -339,7 +365,7 @@ class VCenterRESTClient:
             resp = requests.post(
                 f"{self.base_url}/api/session",
                 auth=(self.user, self.password),
-                verify=False, timeout=30,
+                verify=VCENTER_SSL_VERIFY, timeout=30,
             )
             if resp.status_code in (200, 201):
                 self.session_id = resp.json()
@@ -356,7 +382,7 @@ class VCenterRESTClient:
             try:
                 requests.delete(
                     f"{self.base_url}/api/session",
-                    headers=self.headers, verify=False, timeout=10,
+                    headers=self.headers, verify=VCENTER_SSL_VERIFY, timeout=10,
                 )
             except Exception:
                 pass
@@ -370,7 +396,7 @@ class VCenterRESTClient:
         try:
             resp = requests.get(
                 f"{self.base_url}/api/cis/tagging/category",
-                headers=self.headers, verify=False, timeout=30,
+                headers=self.headers, verify=VCENTER_SSL_VERIFY, timeout=30,
             )
             if resp.status_code != 200:
                 return
@@ -378,7 +404,7 @@ class VCenterRESTClient:
             for cid in category_ids:
                 detail = requests.get(
                     f"{self.base_url}/api/cis/tagging/category/{cid}",
-                    headers=self.headers, verify=False, timeout=15,
+                    headers=self.headers, verify=VCENTER_SSL_VERIFY, timeout=15,
                 )
                 if detail.status_code == 200:
                     data = detail.json()
@@ -395,7 +421,7 @@ class VCenterRESTClient:
         try:
             resp = requests.get(
                 f"{self.base_url}/api/cis/tagging/tag",
-                headers=self.headers, verify=False, timeout=30,
+                headers=self.headers, verify=VCENTER_SSL_VERIFY, timeout=30,
             )
             if resp.status_code != 200:
                 return
@@ -403,7 +429,7 @@ class VCenterRESTClient:
             for tid in tag_ids:
                 detail = requests.get(
                     f"{self.base_url}/api/cis/tagging/tag/{tid}",
-                    headers=self.headers, verify=False, timeout=15,
+                    headers=self.headers, verify=VCENTER_SSL_VERIFY, timeout=15,
                 )
                 if detail.status_code == 200:
                     data = detail.json()
@@ -424,7 +450,7 @@ class VCenterRESTClient:
         try:
             resp = requests.post(
                 f"{self.base_url}/api/cis/tagging/tag-association?action=list-attached-tags",
-                headers=self.headers, verify=False, timeout=15,
+                headers=self.headers, verify=VCENTER_SSL_VERIFY, timeout=15,
                 json={"object_id": {"id": moref, "type": "VirtualMachine"}},
             )
             if resp.status_code != 200:
@@ -451,7 +477,7 @@ class VCenterRESTClient:
         try:
             resp = requests.post(
                 f"{self.base_url}/api/cis/tagging/category",
-                headers=self.headers, verify=False, timeout=15,
+                headers=self.headers, verify=VCENTER_SSL_VERIFY, timeout=15,
                 json={
                     "name": category_name,
                     "description": f"Managed by Illumio Plugger",
@@ -476,7 +502,7 @@ class VCenterRESTClient:
         try:
             resp = requests.post(
                 f"{self.base_url}/api/cis/tagging/tag",
-                headers=self.headers, verify=False, timeout=15,
+                headers=self.headers, verify=VCENTER_SSL_VERIFY, timeout=15,
                 json={
                     "name": tag_name,
                     "description": f"Synced from Illumio",
@@ -503,7 +529,7 @@ class VCenterRESTClient:
         try:
             resp = requests.post(
                 f"{self.base_url}/api/cis/tagging/tag-association/{tag_id}?action=attach",
-                headers=self.headers, verify=False, timeout=15,
+                headers=self.headers, verify=VCENTER_SSL_VERIFY, timeout=15,
                 json={"object_id": {"id": moref, "type": "VirtualMachine"}},
             )
             return resp.status_code in (200, 204)
@@ -516,7 +542,7 @@ class VCenterRESTClient:
         try:
             resp = requests.post(
                 f"{self.base_url}/api/cis/tagging/tag-association/{tag_id}?action=detach",
-                headers=self.headers, verify=False, timeout=15,
+                headers=self.headers, verify=VCENTER_SSL_VERIFY, timeout=15,
                 json={"object_id": {"id": moref, "type": "VirtualMachine"}},
             )
             return resp.status_code in (200, 204)

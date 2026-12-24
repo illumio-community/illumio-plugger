@@ -54,9 +54,8 @@ exists in active policy but has been removed from draft. **Missing** = a rule
 references an href that is not in the fetched catalog (deleted object, or a
 policy version that is not indexed).
 
-With `INCLUDE_DRAFT=false` draft policy is not indexed, so every in-use IP
-list, service and label group is shown as **pending delete**. Ignore that
-status in this mode.
+With `INCLUDE_DRAFT=false` draft policy is not indexed, so **draft only** and
+**pending delete** are not reported.
 
 ## Configuration
 

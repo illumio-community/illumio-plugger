@@ -42,7 +42,7 @@ plugger install pce-events
 
 This plugin uses a `config.yaml` file (not environment variables) for all settings. The config file is mounted from the host via the `/config` volume.
 
-The path of the config file is fixed: `/config/config.yaml` inside the container, which is `~/.plugger/volumes/pce-events/config/config.yaml` on the host. The plugin's metadata lists a setting `PCE_EVENTS_CONFIG`; changing it has no effect, because the container always starts with `--config /config/config.yaml`.
+The path of the config file is fixed: `/config/config.yaml` inside the container, which is `~/.plugger/volumes/pce-events/config/config.yaml` on the host.
 
 ### Config File Reference
 
@@ -113,4 +113,4 @@ watchers:
 | `PCEServiceNow` | Create ServiceNow incidents |
 | `PCEJira` | Create Jira tickets |
 
-See `config.yaml.example` for a starting point. It has commented examples for `PCESlack`, `PCETeams`, `PCEMail`, `PCEWebhook` and `PCEPagerDuty`, not for every output plugin. Three keys in it differ from what the plugins read: `PCETeams` reads `webhook` (not `webhook_url`), `PCEPagerDuty` reads `api_key` (not `routing_key`), and `PCEMail` reads `email_from` and `email_to` (not `from_addr` and `to_addr`).
+See `config.yaml.example` for a starting point. It has commented examples for `PCESlack`, `PCETeams`, `PCEMail`, `PCEWebhook` and `PCEPagerDuty`, not for every output plugin.

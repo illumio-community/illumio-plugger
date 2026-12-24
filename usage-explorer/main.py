@@ -60,6 +60,16 @@ def console_url(href):
     return f"https://{app.env('PCE_HOST', 'localhost')}/#/{path}"
 
 
+def policy_state(pversions, include_draft=True):
+    """draft-only / active-only / "" for an object seen in these policy versions.
+    When draft is not indexed, "active only" says nothing about a pending delete."""
+    if pversions == ["draft"]:
+        return "draft-only"
+    if pversions == ["active"] and include_draft:
+        return "active-only"
+    return ""
+
+
 def fetch(pce, path, **params):
     params.setdefault("max_results", MAX_RESULTS)
     try:
@@ -286,8 +296,7 @@ def build_index(pce):
         # The PCE's own flags win: if it says a label is used somewhere we did not
         # resolve (e.g. a draft-only ruleset while INCLUDE_DRAFT is off), it is not unused.
         rec["unused"] = rec["total_refs"] == 0 and not rec["flags"] and not rec["missing"]
-        pv = rec["pversions"]
-        rec["state"] = ("draft-only" if pv == ["draft"] else "active-only" if pv == ["active"] else "")
+        rec["state"] = policy_state(rec["pversions"], INCLUDE_DRAFT)
         objects.append(rec)
 
     by_kind = {k: sum(1 for o in objects if o["kind"] == k) for k in ("label", "label_group", "service", "ip_list")}

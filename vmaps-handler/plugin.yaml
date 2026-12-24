@@ -1,6 +1,6 @@
 apiVersion: plugger/v1
 name: vmaps-handler
-version: 0.3.2
+version: 0.3.3
 image: plugger-vmaps-handler:latest
 access: readwrite
 
@@ -39,6 +39,9 @@ env:
   - name: PCE_TLS_SKIP_VERIFY
     required: false
     default: "true"
+  - name: DEBUG
+    required: false
+    default: "false"
 
 health:
   endpoint: /healthz

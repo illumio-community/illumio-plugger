@@ -360,6 +360,15 @@ def run_import(pce_client, scanner_type, import_file=""):
             dlog(warn)
             result["warning"] = warn
 
+        # The Qualys parser keeps what it read before an error; say so instead
+        # of presenting a partial import as a complete one.
+        parse_error = getattr(processor, "parse_error", None)
+        if parse_error:
+            warn = (f"Parsing stopped early: {parse_error}. Only what was parsed "
+                    f"before the error is imported.")
+            dlog(warn)
+            result["warning"] = (result.get("warning", "") + " " + warn).strip()
+
         # Debug: sample vulns
         if debug_enabled:
             sample_vulns = []
@@ -453,8 +462,13 @@ def run_import(pce_client, scanner_type, import_file=""):
         result["duration"] = round(duration, 1)
         result["status"] = "success" if not result["error"] else "error"
 
-    except Exception as e:
-        result["error"] = str(e)
+    except (Exception, SystemExit) as e:
+        # The parsers end with SystemExit on an unusable file (ported CLI code);
+        # that must fail this import, not stop the plugin.
+        if isinstance(e, SystemExit):
+            result["error"] = "The scan file could not be parsed (the container log has the parser's message)"
+        else:
+            result["error"] = str(e)
         result["status"] = "error"
         result["duration"] = round(time.time() - start, 1)
         log_lines.append(f"ERROR: {traceback.format_exc()}")
@@ -462,6 +476,22 @@ def run_import(pce_client, scanner_type, import_file=""):
 
     result["log"] = log_lines
     return result
+
+
+def publish_import_report(result):
+    """Publish the import summary to the plugger outputs when detections were uploaded."""
+    if result.get("status") == "success" and result.get("detections_matched", 0) > 0:
+        app.report(
+            title=f"Vulnerability import: {result['detections_matched']} findings uploaded",
+            body=f"**Scanner:** {result.get('scanner_type', '')}\n"
+                 f"- Vulnerabilities defined: {result.get('vulns_defined', 0)}\n"
+                 f"- Detections matched: {result['detections_matched']}/{result.get('detections_total', 0)}\n"
+                 f"- IPs scanned: {result.get('ips_scanned', 0)}\n"
+                 f"- Duration: {result.get('duration', 0)}s",
+            severity="info",
+            tags=["vulnerability", "vmaps", "import"],
+            data=result,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -501,18 +531,7 @@ def poll_import(pce):
         "history": ([result] + app.state.get("history", []))[:20],
     })
 
-    if result["status"] == "success" and result["detections_matched"] > 0:
-        app.report(
-            title=f"Vulnerability import: {result['detections_matched']} findings uploaded",
-            body=f"**Scanner:** {result['scanner_type']}\n"
-                 f"- Vulnerabilities defined: {result['vulns_defined']}\n"
-                 f"- Detections matched: {result['detections_matched']}/{result['detections_total']}\n"
-                 f"- IPs scanned: {result['ips_scanned']}\n"
-                 f"- Duration: {result['duration']}s",
-            severity="info",
-            tags=["vulnerability", "vmaps", "import"],
-            data=result,
-        )
+    publish_import_report(result)
 
 
 # ---------------------------------------------------------------------------
@@ -567,6 +586,8 @@ def trigger_import(request):
         "import_count": app.state.get("import_count", 0) + 1,
         "history": ([result] + app.state.get("history", []))[:20],
     })
+
+    publish_import_report(result)
 
     return result
 
@@ -631,7 +652,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vulnerability Maps Handler</title>
-<script src="https://cdn.tailwindcss.com"><\/script>
+<script src="https://cdn.tailwindcss.com"></script>
 <script>tailwind.config={darkMode:'class',theme:{extend:{colors:{dark:{700:'#313244',800:'#1e1e2e',900:'#11111b'}}}}}</script>
 <style>
 body{background:#11111b;color:#cdd6f4;font-family:system-ui,-apple-system,sans-serif}
@@ -816,7 +837,7 @@ function renderDebug(data) {
   document.getElementById('log-panel').classList.toggle('hidden', !logLines.length);
 
   if (logLines.length) {
-    document.getElementById('log-content').textContent = logLines.join('\\n');
+    document.getElementById('log-content').textContent = logLines.join('\n');
   }
 
   if (!debugOn || !Object.keys(debug).length) return;

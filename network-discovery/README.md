@@ -1,7 +1,7 @@
 # network-discovery
 
 [![Plugin](https://img.shields.io/badge/plugger-network--discovery-blue)](https://illumio-community.github.io/illumio-plugger/)
-[![Version](https://img.shields.io/badge/version-0.2.2-green)]()
+[![Version](https://img.shields.io/badge/version-0.2.3-green)]()
 [![Mode](https://img.shields.io/badge/mode-daemon-orange)]()
 
 Scan PCE traffic flows for bare IP addresses that have no workload record, resolve their hostnames via DNS, and optionally create unmanaged workloads in the PCE.
@@ -56,7 +56,7 @@ plugger config network-discovery MODE=auto-create --restart
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `MODE` | No | `dry-run` | Operating mode: `dry-run` or `auto-create`. |
-| `POLL_INTERVAL` | No | `3600` | Seconds between scan cycles. |
+| `POLL_INTERVAL` | No | `3600` | Seconds between scan cycles (minimum 300). |
 | `LOOKBACK_HOURS` | No | `24` | Hours of traffic history to analyze per scan. |
 | `MAX_RESULTS` | No | `10000` | Maximum traffic flows per query. |
 | `INTERNAL_SUBNETS` | No | `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16` | Comma-separated CIDR subnets to consider internal. External IPs are ignored. |
@@ -132,7 +132,7 @@ The dashboard has three tabs:
 
 Interactive table of all discovered IPs with:
 - IP address, resolved hostname, subnet, status, inferred labels, traffic direction, services, flow count.
-- **Filter by status**: All, Pending, Created, Unresolved, Already Exists.
+- **Filter by status**: All, Pending, Created, Unresolved, Already Exists. In `auto-create` mode an IP whose workload could not be created is shown as `failed`.
 - **JDS Knob**: A "(not)" checkbox that inverts the filter (e.g., show everything _except_ "exists").
 - **Search**: Filter by IP or hostname substring.
 - **Selectable workload creation**: Check individual rows or "select all", then click "Create Selected" to batch-create workloads on the PCE.

@@ -17,7 +17,7 @@ plugger install workload-isolator --env AUTH_TOKEN=<token>
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `AUTH_TOKEN` | _(required)_ | Bearer token for API authentication. If unset, the API is unauthenticated (a warning is logged at startup). |
-| `ISOLATION_METHOD` | `enforcement` | How to isolate: `enforcement` sets the workload's enforcement mode to `full`. Labels and rules are not changed, so this is deny-all only if no rules allow traffic for the workload. `enforcement` is the only method implemented; with any other value isolation works the same way, but release does not restore the previous mode |
+| `ISOLATION_METHOD` | `enforcement` | How to isolate: `enforcement` sets the workload's enforcement mode to `full`. Labels and rules are not changed, so this is deny-all only if no rules allow traffic for the workload. `enforcement` is the only method implemented; any other value is logged at startup and treated as `enforcement` |
 | `NOTIFICATION_WEBHOOK` | _(empty)_ | Slack or Teams webhook URL for isolation/release notifications |
 | `DEFAULT_TTL` | `0` | Default auto-release time in seconds. `0` means no auto-release. |
 | `MAX_ISOLATED` | `100` | Maximum concurrent isolated workloads (safety limit to prevent runaway automation) |
@@ -28,12 +28,12 @@ plugger install workload-isolator --env AUTH_TOKEN=<token>
 - **Instant isolation** -- Quarantine a workload by hostname, IP address, or PCE href via a single POST request
 - **Automatic release** -- Configure a TTL (time-to-live) per isolation or globally; a background thread auto-releases workloads when the timer expires (checked every 30 seconds)
 - **Bulk isolation** -- Isolate multiple workloads in one API call with a safety confirmation flag
-- **Dry-run mode** -- Test what would happen without actually isolating (`"dry_run": true` on `POST /api/isolate`). `/api/isolate/bulk` ignores `dry_run` and isolates
-- **Authentication** -- Bearer token authentication on all mutating endpoints; tokens can be passed as `Authorization: Bearer <token>` header or `?token=<token>` query parameter
+- **Dry-run mode** -- Test what would happen without actually isolating (`"dry_run": true` on `POST /api/isolate` and `POST /api/isolate/bulk`)
+- **Authentication** -- Token authentication on every `/api/*` endpoint when `AUTH_TOKEN` is set; the token can be passed as `Authorization: Bearer <token>` header, `X-Auth-Token: <token>` header or `?token=<token>` query parameter. Through the Plugger dashboard proxy with dashboard authentication on, use `X-Auth-Token`: Plugger reads `Authorization: Bearer` and `?token=` as its own API key
 - **Slack/Teams notifications** -- Sends isolation and release notifications to a configured webhook URL
 - **Audit trail** -- Full history of all isolate/release events with timestamps, reasons, sources, and durations
-- **Dashboard** -- Web UI with quick-isolate form, active isolation table with release buttons, and scrollable audit log. The Isolate and Release buttons send no token, so they return 401 whenever `AUTH_TOKEN` is set; use the API in that case
-- **State restoration** -- On release, the workload is restored to its previous enforcement mode (not hardcoded to a specific mode). Isolation records and the audit log are held in memory only: after a container restart the plugin no longer knows which workloads it isolated, so they stay in full enforcement until reset in the PCE, and pending auto-releases and the audit log are lost
+- **Dashboard** -- Web UI with quick-isolate form, active isolation table with release buttons, and scrollable audit log. When `AUTH_TOKEN` is set the dashboard asks for the token, keeps it in the browser tab (sessionStorage) and sends it as `X-Auth-Token` with every request
+- **State restoration** -- On release, the workload is restored to its previous enforcement mode (not hardcoded to a specific mode). Isolation records and the audit log (last 1,000 entries) are saved to `/data/isolator_state.json` and loaded at start, so auto-release and restore survive a container restart
 - **Safety limits** -- Configurable maximum concurrent isolations to prevent runaway automation from quarantining the entire fleet
 
 ## API Endpoints
@@ -42,7 +42,7 @@ plugger install workload-isolator --env AUTH_TOKEN=<token>
 |--------|------|-------------|
 | GET | `/` | Dashboard with quick-isolate form and audit log |
 | GET | `/healthz` | Health check |
-| GET | `/api/state` | Current state: active isolations, last 100 audit entries, config (no auth) |
+| GET | `/api/state` | Current state: active isolations, last 100 audit entries, config (auth required) |
 | GET | `/api/isolated` | List currently isolated workloads (auth required) |
 | GET | `/api/audit` | Isolation/release audit history (auth required) |
 | POST | `/api/isolate` | Isolate a single workload (auth required) |

@@ -1,6 +1,6 @@
 apiVersion: plugger/v1
 name: ai-security-report
-version: 0.1.1
+version: 0.1.2
 image: plugger-ai-security-report:latest
 access: readonly
 
@@ -32,6 +32,7 @@ env:
   - name: AI_API_KEY
     required: false
     default: ""
+    secret: true
   - name: AI_MODEL
     required: false
     default: ""
