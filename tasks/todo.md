@@ -223,42 +223,59 @@ A tester could not tell from the log what a run did (it logged only start-up and
 
 ## Full docs run (2026-12-24)
 Goal: every doc says what the code does at v0.15.14. Audit first (read-only), then fix, then validate.
-- [ ] Mechanical checks: versions (plugin.yaml / metadata / registry / Dockerfile), settings named in each plugin README
+- [x] Mechanical checks: versions (plugin.yaml / metadata / registry / Dockerfile), settings named in each plugin README
       vs declared settings and defaults, portal cards / docs / order / counts vs registry, root README table vs registry
-- [ ] CLI docs vs `internal/cli` (cli-reference, README, getting-started, installation)
-- [ ] Operations / config / events / build-pipeline vs `internal/config`, reports, dashboard, workflows
-- [ ] Plugin development docs and CLAUDE.md guide vs manifest structs and `plugger create` templates
-- [ ] 34 plugin READMEs vs their code (three batches)
-- [ ] Portal: handbook section, PLUGIN_DOCS parity with the READMEs, how-tos, features, marketing
-- [ ] Fix confirmed findings, run validators and the portal JS check, commit, push
+- [x] CLI docs vs `internal/cli` (cli-reference, README, getting-started, installation)
+- [x] Operations / config / events / build-pipeline vs `internal/config`, reports, dashboard, workflows
+- [x] Plugin development docs and CLAUDE.md guide vs manifest structs and `plugger create` templates
+- [x] 34 plugin READMEs vs their code (three batches)
+- [x] Portal: handbook section, PLUGIN_DOCS parity with the READMEs, how-tos, features, marketing
+- [x] Fix confirmed findings, run validators and the portal JS check, commit, push
 
 ## Fix the code bugs the docs run found (2026-12-24)
 Order: commit the docs run first (it describes v0.15.14 as released), then fix, and take each "known limit"
 sentence out of the docs with the fix that removes it.
 
 ### Core (Go), release as v0.15.15
-- [ ] Supervisor: reset the failure counter only if the restarted container is still running after 30s
+- [x] Supervisor: reset the failure counter only if the restarted container is still running after 30s
       (today a crash loop is retried for ever and never reaches errored)
-- [ ] `plugger run` refuses to start when another `plugger run` owns the PID file (a second one overwrote it and
+- [x] `plugger run` refuses to start when another `plugger run` owns the PID file (a second one overwrote it and
       marked every plugin stopped)
-- [ ] Reconcile at start: a running container with a non-running stored state gets its state written
-- [ ] Dashboard TLS: plain HTTP on the same port stays available for plugins (`/api/reports/publish`,
+- [x] Reconcile at start: a running container with a non-running stored state gets its state written
+- [x] Dashboard TLS: plain HTTP on the same port stays available for plugins (`/api/reports/publish`,
       `/api/events/trigger`, `/healthz`), everything else is redirected to HTTPS; `plugger output test` follows
       the TLS setting and sends the master key; `plugger init` prints the right address
-- [ ] Auth: report publish and event trigger accept the webhook token; changes on dashboard-wide routes need a
+- [x] Auth: report publish and event trigger accept the webhook token; changes on dashboard-wide routes need a
       key with `access: write`
-- [ ] Webhook token: one effective token (configured, or generated once and kept in the data directory), passed
+- [x] Webhook token: one effective token (configured, or generated once and kept in the data directory), passed
       to containers by daemon and CLI alike
-- [ ] Config: `PLUGGER_*` environment overrides work (key replacer); `~` in `dataDir` is expanded
-- [ ] Outputs: `plugger reload` rebuilds the report router
-- [ ] Secrets: masked in `GET /api/plugins*`; not rendered into the settings page
-- [ ] Proxy: `/brand/*` paths are not rewritten
-- [ ] `plugger create` templates: copy `plugin.yaml`, `info.version`, `/data` created before `USER`, Python
+- [x] Config: `PLUGGER_*` environment overrides work (key replacer); `~` in `dataDir` is expanded
+- [x] Outputs: `plugger reload` rebuilds the report router
+- [x] Secrets: masked in `GET /api/plugins*`; not rendered into the settings page
+- [x] Proxy: `/brand/*` paths are not rewritten
+- [x] `plugger create` templates: copy `plugin.yaml`, `info.version`, `/data` created before `USER`, Python
       template reads `PCE_TLS_SKIP_VERIFY`, mode from the manifest
-- [ ] Plugin Dockerfiles: drop the `ARG VERSION` + `sed` that stamps `0.1.0` into the image metadata
+- [x] Plugin Dockerfiles: drop the `ARG VERSION` + `sed` that stamps `0.1.0` into the image metadata
 
 ### Plugins (three batches, by the agents that audited them)
-- [ ] Fix what is unambiguous from the code, with a test where the logic can be tested; no new features
-- [ ] Settings that are declared and never read: implement if trivial, otherwise remove the declaration
-- [ ] Patch version bump per changed plugin; registry, portal docs and changelog follow
+- [x] Fix what is unambiguous from the code, with a test where the logic can be tested; no new features
+- [x] Settings that are declared and never read: implement if trivial, otherwise remove the declaration
+- [x] Patch version bump per changed plugin; registry, portal docs and changelog follow
 - Left alone: anything that needs a live vendor system to judge (ZPA group type, bulk_create verb)
+
+### Review (2026-12-24)
+- Docs run: ten read-only audits, then fixes; committed as abe7d9d. Every doc now matched v0.15.14, defects included.
+- Core fixes verified by unit tests (`go test -race ./...`), by a throwaway instance on its own data directory
+  (TLS split, redirect, reload of outputs, `output test` over HTTPS, second instance refused, env override,
+  webhook token under authentication, read key refused on dashboard-wide changes), and by building the four
+  scaffolded templates.
+- Health-check restarts: a container that stays up but unhealthy would never have counted as a failed restart
+  under the 30-second rule, so a forced restart counts unless the container was up for 10 minutes.
+- Plugin fixes: 24 plugins bumped; all plugin suites run the way CI runs them (python:3.12, requirements
+  installed): pass. That run caught a KeyError in the new vmaps-handler report helper.
+- Pre-existing flaky test fixed: the scheduler test helper now waits for the watch loop before the temp dir goes.
+- Left alone, need a live system or a product decision: bulk_create verb (dragos/nozomi), ZPA server group type,
+  PCE console URL forms in the SDK (`pce_link`), pce-events `verify_tls` in the generated config, event containers
+  without metadata defaults/volumes, plugins installed under a running `plugger run`, `auth.dashboard.method`,
+  the 12 vendored SDK copies without `max_body_bytes`, registry maturity vs README "Untested" for several plugins.
+- Incident: an unquoted heredoc executed `plugger reload` and `plugger run` on the live local daemon (see lessons).

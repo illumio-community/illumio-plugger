@@ -92,9 +92,7 @@ plugger:
         plugins: [meraki-sync]
 ```
 
-Outputs are loaded once, when `plugger run` starts: restart `plugger run` after adding one (`plugger reload` does not reload outputs).
-
-With TLS enabled, report publishing from plugins and `plugger output test` do not work, because both use plain HTTP. Set `plugger.tls.enabled: false` if you use the reporting framework ([Dashboard TLS](installation.md#dashboard-tls)). With `plugger.auth.enabled: true`, reports from plugins are answered 401. The sync itself does not depend on either.
+After adding an output with `plugger output add` or in `config.yaml`, run `plugger reload` to load it.
 
 Verify delivery with `plugger output test meraki-slack`. A `splunk` output works the same way (see the Splunk section of that guide).
 

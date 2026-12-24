@@ -56,8 +56,8 @@ resources:
 **Key rules:**
 - `name` must match the directory name
 - `env` entries are merged with PCE credentials at container start
-- `secret: true` env vars are masked (`***` in `plugger status` and `plugger config`, a password field in the dashboard); the value is still in the dashboard page source and in `GET /api/plugins/{name}`
-- `health` is optional. Under `plugger run` a daemon container that exits is restarted either way (backoff 1s, 2s, 4s, 8s, 16s). `health` adds a restart when the endpoint fails `retries` checks in a row (a hung process). `health.port` must also be listed under `ports` in `metadata.yaml`, otherwise the check is skipped
+- `secret: true` env vars are masked: `***` in `plugger status`, `plugger config` and `GET /api/plugins/{name}`; the dashboard never sends a saved secret to the browser (an empty field means "keep it")
+- `health` is optional. Under `plugger run` a daemon container that exits is restarted either way (backoff 1s, 2s, 4s, 8s, 16s; errored after 5 restarts in a row whose container ended within 30 seconds). `health` adds a restart when the endpoint fails `retries` checks in a row (a hung process). `health.port` must also be listed under `ports` in `metadata.yaml`, otherwise the check is skipped
 - `mode: daemon` runs continuously; `mode: cron` runs once per schedule; `mode: event` runs once per matching event
 
 ### .plugger/metadata.yaml — Runtime Metadata
@@ -138,8 +138,6 @@ CMD ["python3", "main.py"]
 
 Without the `plugin.yaml` COPY, `plugger install <name>` and `plugger install <image>` fail ("image ... does not contain a plugger manifest"). Without the `metadata.yaml` COPY the install succeeds, but the plugin gets no ports, volumes or settings UI.
 
-Note: the `plugger create` templates copy only `metadata.yaml` and their `metadata.yaml` has no `info.version`. Add the `plugin.yaml` COPY line and `info.version` before committing a scaffolded plugin (the validators require both).
-
 ### PCE Connection
 
 PCE credentials are injected as env vars by plugger automatically:
@@ -219,7 +217,7 @@ Plugger serves brand assets from `~/.plugger/brand/` at `/brand/*`. Plugins opt 
 
 The `onerror="this.remove()"` makes it a no-op when no brand directory exists (404 → stylesheet removed). Plugins that don't reference `/brand/*` are unaffected.
 
-Known limitation: for a plugin UI opened through the dashboard, the proxy rewrites absolute `href`/`src` paths, so `/brand/style.css` becomes `/plugins/{name}/ui/brand/style.css` and is not loaded. `config.json` and the logo are served but not used by plugger itself.
+The proxy that serves plugin UIs leaves `/brand/*` paths alone, so the line works for a plugin opened through the dashboard too. `config.json` and the logo are served but not used by plugger itself.
 
 ### Dashboard UI Pattern
 
@@ -342,7 +340,7 @@ import os, requests
 
 requests.post(
     os.environ["PLUGGER_URL"] + "/api/reports/publish",
-    headers={"Authorization": f"Bearer {os.environ.get('PLUGGER_WEBHOOK_TOKEN', '')}"},
+    headers={"Authorization": f"Bearer {os.environ['PLUGGER_WEBHOOK_TOKEN']}"},
     json={
         "plugin": os.environ["PLUGGER_PLUGIN_NAME"],
         "title": "42 new IPs discovered",
@@ -354,9 +352,9 @@ requests.post(
 )
 ```
 
-Every container gets `PLUGGER_PLUGIN_NAME` and `PLUGGER_URL` (always `http://host.docker.internal:8800`). `PLUGGER_WEBHOOK_TOKEN` is injected only when `plugger.webhookToken` is set in `config.yaml`.
+Every container gets `PLUGGER_PLUGIN_NAME`, `PLUGGER_URL` (always `http://host.docker.internal:8800`) and `PLUGGER_WEBHOOK_TOKEN` (`plugger.webhookToken` from the config, or a token plugger generates once and keeps in `{dataDir}/webhook.token`).
 
-Limits of publishing today: it is plain HTTP to port 8800, so it does not work when the dashboard serves HTTPS (`plugger.tls.enabled: true`, which `plugger init` writes); with `plugger.auth.enabled: true` the request is answered 401, because the webhook token is not an API key; with no output configured the endpoint answers 503.
+Publishing is plain HTTP to port 8800. That also works when the dashboard serves HTTPS (the port still takes `/api/reports/publish`, `/api/events/trigger` and `/healthz` over plain HTTP) and when dashboard authentication is on (the webhook token is accepted for these calls). With no output configured the endpoint answers 503.
 
 **Config** (in `~/.plugger/config.yaml`):
 ```yaml

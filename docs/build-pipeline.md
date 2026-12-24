@@ -67,14 +67,14 @@ The repository has 34 plugins. 32 are built here; `policy-gitops` and
 
 ### Version injection
 
-Most plugin Dockerfiles accept a `VERSION` build arg that rewrites `info.version` in the image's `metadata.yaml`:
+Nothing is injected at build time. Each plugin Dockerfile copies `plugin.yaml` and `.plugger/metadata.yaml` from the repository into the image as they are:
 
 ```dockerfile
-ARG VERSION=0.1.0
-RUN sed -i "s/^  version: .*/  version: \"${VERSION}\"/" /.plugger/metadata.yaml || true
+COPY plugin.yaml /.plugger/plugin.yaml
+COPY .plugger/metadata.yaml /.plugger/metadata.yaml
 ```
 
-The CI pipeline passes no `VERSION` build arg, so images built by CI carry the Dockerfile default in that field. This has no effect on plugger: it does not read `info.version`. The version it shows is `version:` from the `plugin.yaml` that the Dockerfile copies into the image at `/.plugger/plugin.yaml`.
+The version plugger shows is `version:` from that `/.plugger/plugin.yaml`. It does not read `info.version` from `metadata.yaml`.
 
 ## Building Locally
 
@@ -85,9 +85,6 @@ Tag the image with the name from the `image:` line of the plugin's `plugin.yaml`
 ```bash
 cd ai-security-report
 docker build -t plugger-ai-security-report:latest .
-
-# With explicit version
-docker build --build-arg VERSION=0.2.0 -t plugger-ai-security-report:0.2.0 .
 ```
 
 ### Install locally built image
@@ -142,7 +139,7 @@ So an image is built exactly when a plugin's version is bumped on `main`.
 Each plugin:
 1. Sets up Docker Buildx + QEMU (for multi-arch)
 2. Logs into GHCR with `GITHUB_TOKEN`
-3. Builds `linux/amd64` + `linux/arm64` via `docker/build-push-action`, with no build args
+3. Builds `linux/amd64` + `linux/arm64` via `docker/build-push-action`
 4. Pushes two tags to `ghcr.io/illumio-community/plugger-{name}`: `{version}` and `latest`
 
 ### `.github/workflows/build.yml` (Build & Release)
@@ -184,7 +181,7 @@ Triggers on push to `main` when `docs/portal/**` changes, and manually. Deploys 
 
 | Image | Description |
 |-------|-------------|
-| `ghcr.io/illumio-community/plugger-pce-health-monitor:0.1.1` | The plugin's `version` from `plugin.yaml`; built once, when that version first reaches `main` |
+| `ghcr.io/illumio-community/plugger-pce-health-monitor:0.1.2` | The plugin's `version` from `plugin.yaml`; built once, when that version first reaches `main` |
 | `ghcr.io/illumio-community/plugger-pce-health-monitor:latest` | Moved to the newest version built |
 
 There are no major.minor tags and no commit-SHA tags. The registry (`docs/portal/registry.json`) points at the `:{version}` tag.
@@ -193,7 +190,7 @@ There are no major.minor tags and no commit-SHA tags. The registry (`docs/portal
 
 ```
 Push to main, plugin version not yet published:
-  → {version}        (e.g. 0.1.1)
+  → {version}        (e.g. 0.1.2)
   → latest
 
 Push to main, plugin version already published:
@@ -246,10 +243,6 @@ COPY main.py /app/main.py
 # Required: plugger reads both files from the image
 COPY plugin.yaml /.plugger/plugin.yaml
 COPY .plugger/metadata.yaml /.plugger/metadata.yaml
-
-# Version injection
-ARG VERSION=0.1.0
-RUN sed -i "s/^  version: .*/  version: \"${VERSION}\"/" /.plugger/metadata.yaml || true
 
 # Persistent data directory
 RUN mkdir -p /data && chown plugin:plugin /data
@@ -341,7 +334,7 @@ plugger install my-plugin/plugin.yaml
 
 1. Plugger shows `version:` from the manifest it read at install or upgrade time. Check the manifest in the image: `docker run --rm --entrypoint cat plugger-my-plugin:latest /.plugger/plugin.yaml | grep '^version'`
 2. For a plugin from the registry, run `plugger upgrade my-plugin`: it pulls the registry image and re-reads the manifest
-3. A plugin installed from a local `plugin.yaml` keeps the version it was installed with; `plugger restart` picks up a rebuilt image but not a changed manifest. The `VERSION` build arg does not change what plugger shows
+3. A plugin installed from a local `plugin.yaml` keeps the version it was installed with; `plugger restart` picks up a rebuilt image but not a changed manifest
 
 ### Build cache stale
 

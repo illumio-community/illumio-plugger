@@ -205,7 +205,7 @@ Plugins publish reports to a shared bus. Plugger routes to Slack, Teams, email, 
 plugger output add my-slack --type slack --webhook https://hooks.slack.com/...
 plugger output add my-teams --type teams --webhook https://outlook.office.com/...
 plugger output list
-# restart "plugger run" so it loads the new outputs, then:
+plugger reload                 # a running "plugger run" loads the new outputs
 plugger output test my-slack
 ```
 

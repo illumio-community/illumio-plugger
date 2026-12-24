@@ -147,10 +147,10 @@ pce:
                                 # Plugins use their own PCE_TLS_SKIP_VERIFY setting.
 
 plugger:
-  dataDir: /home/you/.plugger   # Data directory, absolute path: "~" is not expanded (default: $HOME/.plugger)
+  dataDir: ~/.plugger           # Data directory (default: ~/.plugger)
   network: plugger-net          # Docker network name (default: plugger-net)
-  webhookToken: ""              # Token for /api/events/trigger. Set it: an empty value gives a
-                                # random token at each start that is never shown in full
+  webhookToken: ""              # Webhook auth token. Empty = plugger generates one once
+                                # and keeps it in <dataDir>/webhook.token
   tls:
     enabled: true               # plugger init writes true; without it the dashboard serves plain HTTP
     certFile: ""                # Set both for your own certificate;
@@ -167,11 +167,30 @@ Authentication (`plugger.auth`) is described in the
 
 ### Environment Variables
 
-Settings come from `config.yaml` (`--config <path>` selects another file).
-`PLUGGER_*` environment variables such as `PLUGGER_PCE_HOST` are not read and
-do not override the file.
+A single-value setting of `config.yaml` can be overridden with an environment
+variable named `PLUGGER_<SECTION>_<KEY>`: the path of the key in upper case,
+with `_` between the levels.
 
-Plugger does read these:
+```bash
+export PLUGGER_PCE_HOST=pce.example.com               # pce.host
+export PLUGGER_PCE_APISECRET=secret_xxx               # pce.apiSecret
+export PLUGGER_LOGGING_LEVEL=debug                    # logging.level
+export PLUGGER_PLUGGER_AUTH_MASTERKEY=pk_master_xxx   # plugger.auth.masterKey
+```
+
+The environment wins over the file, also over a value saved from the
+dashboard Settings page. These settings can be given this way:
+
+| Section | Variables |
+|---------|-----------|
+| `pce` | `PLUGGER_PCE_HOST`, `_PORT`, `_ORGID`, `_APIKEY`, `_APISECRET`, `_TLSSKIPVERIFY` |
+| `plugger` | `PLUGGER_PLUGGER_DATADIR`, `_NETWORK`, `_DOCKERSOCKET`, `_WEBHOOKTOKEN`, `_TLS_ENABLED`, `_TLS_CERTFILE`, `_TLS_KEYFILE`, `_AUTH_ENABLED`, `_AUTH_MASTERKEY` |
+| `logging` | `PLUGGER_LOGGING_LEVEL`, `_FORMAT`, `_FILE` |
+
+Lists (`plugger.outputs`, `plugger.auth.keys`) are set in the file only. The
+config file itself is chosen with `--config <path>`, not with a variable.
+
+Plugger also reads:
 
 - `DOCKER_HOST` — the Docker socket; it wins over `plugger.dockerSocket`
 - the variables an output names in `smtpPasswordEnv` or `hecTokenEnv`, and
@@ -217,9 +236,13 @@ export DOCKER_HOST=unix:///path/to/docker.sock
 generates a self-signed certificate in `~/.plugger/tls/` (`cert.pem`,
 `key.pem`; issued for `localhost`, `127.0.0.1` and `::1`, valid for two
 years). With that config `plugger run` and `plugger dashboard` serve HTTPS
-only and print `Dashboard: https://<addr>` when they start. Open
+and print `Dashboard: https://<addr>` when they start. Open
 `https://localhost:8800`; the browser warns about the self-signed certificate
 the first time. With curl, use `curl -k https://localhost:8800/...`.
+
+Plugins and event sources may still call three endpoints over plain HTTP on
+the same port (`POST /api/reports/publish`, `POST /api/events/trigger`,
+`GET /healthz`); every other plain-HTTP request is redirected to HTTPS.
 
 Without `plugger.tls.enabled: true` (a config written by hand, or by an older
 `plugger init`) the dashboard serves plain HTTP at `http://localhost:8800`.
@@ -238,10 +261,8 @@ If one of the two is missing or a file is not found, plugger falls back to
 the self-signed certificate (and generates it if `tls/` is empty).
 
 To turn TLS off, set `plugger.tls.enabled: false` and restart `plugger run`.
-
-With TLS enabled, report publishing from plugins and `plugger output test` do
-not work, because both use plain HTTP. Set `plugger.tls.enabled: false` if
-you use the reporting framework.
+Any change under `plugger.tls` needs that restart; `plugger reload` is not
+enough.
 
 ### .env File Support
 
@@ -328,6 +349,8 @@ Plugger creates a dedicated Docker bridge network (`plugger-net` by default) for
 ├── repos.json            # Registries added with `plugger repo add`
 ├── updates.json          # Cached result of the dashboard update check
 ├── plugger.pid           # PID of the running `plugger run` (used by `plugger reload`)
+├── plugger.lock          # Held by the running `plugger run`: one per data directory
+├── webhook.token         # Generated webhook token, when `plugger.webhookToken` is empty
 ├── tls/                  # cert.pem, key.pem: self-signed dashboard certificate
 ├── cache/                # Cached registry indexes
 ├── brand/                # Optional customer branding files, served at /brand/

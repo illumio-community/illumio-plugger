@@ -77,11 +77,9 @@ Next steps:
   plugger install pce-health-monitor # Install your first plugin
   plugger run                        # Start everything + dashboard
 
-Dashboard: http://localhost:8800
-Registry:  http://localhost:8800/registry
+Dashboard: https://localhost:8800
+Registry:  https://localhost:8800/registry
 ```
-
-The last two lines print `http://`, but with the config that `plugger init` writes the dashboard serves **HTTPS**: open `https://localhost:8800`. See [Dashboard address](#view-the-dashboard) below.
 
 ### Using a .env File
 

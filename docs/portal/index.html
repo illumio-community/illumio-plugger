@@ -801,12 +801,59 @@ html:not(.dark) .docs-content ul,html:not(.dark) .docs-content ol { color:#37415
 
     <div class="space-y-8">
 
+        <!-- v0.15.15 -->
+        <div class="bg-dark-800 rounded-xl border border-gray-700 p-6">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-3">
+                    <span class="text-lg font-bold text-white">v0.15.15</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-green-500/15 text-green-300 border border-green-500/30">latest</span>
+                </div>
+                <span class="text-sm text-gray-500">December 24, 2026</span>
+            </div>
+            <div class="space-y-3 text-sm">
+                <div>
+                    <h4 class="font-semibold text-purple-400 mb-1">Features</h4>
+                    <ul class="text-gray-300 space-y-1 ml-4 list-disc">
+                        <li><strong>Outputs reload</strong> &mdash; <code>plugger reload</code> loads outputs added with <code>plugger output add</code> or in <code>config.yaml</code>; an output added or removed on the Reports page is active at once</li>
+                        <li><strong>Environment overrides</strong> &mdash; <code>PLUGGER_PCE_HOST</code>, <code>PLUGGER_PLUGGER_AUTH_MASTERKEY</code> and the other scalar settings override <code>config.yaml</code>, as the docs always said; <code>~</code> is expanded in <code>dataDir</code> and the TLS paths</li>
+                        <li><strong>Webhook token for every plugin</strong> &mdash; without a configured <code>webhookToken</code> plugger generates one once (<code>webhook.token</code> in the data directory) and hands it to every container</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-red-400 mb-1">Bug Fixes</h4>
+                    <ul class="text-gray-300 space-y-1 ml-4 list-disc">
+                        <li><strong>Reports with dashboard TLS</strong> &mdash; with TLS on (what <code>plugger init</code> configures) plugins could not publish reports: the port now still takes the plugin calls over plain HTTP and redirects everything else to HTTPS; <code>plugger output test</code> speaks HTTPS and signs in</li>
+                        <li><strong>Reports with authentication on</strong> &mdash; plugin reports and event triggers signed with the webhook token were answered 401; the token is now accepted for these two calls</li>
+                        <li><strong>Read keys could change things</strong> &mdash; a key with read access could save the all-plugins settings, install from the registry and add, remove or test outputs; these changes now need a key with <code>access: write</code></li>
+                        <li><strong>Secrets sent to the browser</strong> &mdash; saved secret settings were in the settings page source and in <code>GET /api/plugins</code>; the form now shows an empty field (leave it empty to keep the secret) and the API shows <code>***</code></li>
+                        <li><strong>Crash loops never gave up</strong> &mdash; the restart counter was cleared 30 seconds after every restart, so a plugin that kept crashing was retried for ever; it is now marked errored after 5 restarts in a row whose container ended within 30 seconds</li>
+                        <li><strong>Second <code>plugger run</code></strong> &mdash; a second orchestrator on the same data directory took over the PID file and marked running plugins as stopped; it is now refused</li>
+                        <li><strong>Brand stylesheet in plugin UIs</strong> &mdash; <code>/brand/*</code> links were rewritten by the UI proxy and did not load</li>
+                        <li><strong><code>plugger create</code> templates</strong> &mdash; scaffolded plugins now copy <code>plugin.yaml</code> into the image, carry <code>info.version</code>, create <code>/data</code> before dropping privileges, and the Python template honours <code>PCE_TLS_SKIP_VERIFY</code></li>
+                        <li><strong>Image metadata version</strong> &mdash; plugin images no longer stamp <code>0.1.0</code> into their metadata</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-red-400 mb-1">Plugin Fixes</h4>
+                    <ul class="text-gray-300 space-y-1 ml-4 list-disc">
+                        <li><strong>workload-isolator 0.1.1</strong> &mdash; bulk isolate honours <code>dry_run</code>; the dashboard works with <code>AUTH_TOKEN</code> set; <code>/api/state</code> needs the token; isolations and the audit log survive a restart</li>
+                        <li><strong>ad-label-sync 0.2.1</strong> &mdash; a dry run no longer creates labels in the PCE</li>
+                        <li><strong>vcenter-sync 0.1.1</strong> &mdash; the documented modes <code>vcenter-to-illumio</code> / <code>illumio-to-vcenter</code> work (they wrote nothing before); <code>VCENTER_SSL_VERIFY</code>, <code>VCENTER_PORT</code> and <code>POWER_STATE_FILTER</code> take effect</li>
+                        <li><strong>ven-fleet-manager 0.1.1</strong> &mdash; Scan Now scans at once; VEN versions are compared numerically</li>
+                        <li><strong>vmaps-handler 0.3.3</strong> &mdash; an unusable scan file no longer stops the plugin; dashboard imports publish a report; the dashboard styling loads</li>
+                        <li><strong>ai-security-report 0.1.2</strong> &mdash; historical reports load from the dashboard; the published report shows the real workload count</li>
+                        <li><strong>rule-scheduler 0.1.2, traffic-reporter 0.2.3, usage-explorer 0.1.3, network-discovery 0.2.3, nozomi-sync 0.2.3, ai-assisted-rules 0.2.2, palo-alto-dag-sync 0.1.2, pce-health-monitor 0.1.2, pqc-scout 0.1.4</strong> &mdash; smaller fixes, see each plugin's README</li>
+                        <li><strong>Settings declared</strong> &mdash; settings that only the README knew are now in the manifests of ztna-sync, infoblox-ipam-sync, fortigate-sync, remedy-cmdb-sync, policy-diff and app-dependency-intel; settings that did nothing were removed; policy-backup is marked read-write</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
         <!-- v0.15.14 -->
         <div class="bg-dark-800 rounded-xl border border-gray-700 p-6">
             <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-3">
                     <span class="text-lg font-bold text-white">v0.15.14</span>
-                    <span class="text-xs px-2 py-0.5 rounded bg-green-500/15 text-green-300 border border-green-500/30">latest</span>
                 </div>
                 <span class="text-sm text-gray-500">December 23, 2026</span>
             </div>
@@ -1970,11 +2017,11 @@ html:not(.dark) .docs-content ul,html:not(.dark) .docs-content ol { color:#37415
 <span class="text-gray-400"># Browse and install plugins</span>
 <span class="text-blue-400">$</span> plugger search
 NAME                  VERSION  MODE    DESCRIPTION
-ai-security-report    0.1.1    daemon  AI-powered security posture analysis...
-ai-assisted-rules     0.2.1    daemon  Policy advisor — tiered rules...
-pce-health-monitor    0.1.1    daemon  Real-time PCE health dashboard...
-traffic-reporter      0.2.2    daemon  Interactive traffic flow analysis...
-rule-scheduler        0.1.1    daemon  Time-based rule scheduling...
+ai-security-report    0.1.2    daemon  AI-powered security posture analysis...
+ai-assisted-rules     0.2.2    daemon  Policy advisor — tiered rules...
+pce-health-monitor    0.1.2    daemon  Real-time PCE health dashboard...
+traffic-reporter      0.2.3    daemon  Interactive traffic flow analysis...
+rule-scheduler        0.1.2    daemon  Time-based rule scheduling...
 
 <span class="text-blue-400">$</span> plugger install ai-security-report
 <span class="text-blue-400">$</span> plugger install pce-health-monitor
@@ -2262,7 +2309,7 @@ health:
   interval: 30s
 \`\`\`
 
-After \`retries\` (default 3) failed checks in a row the container is restarted. A daemon plugin whose container exits is restarted too. Restarts use exponential backoff (1s, 2s, 4s, 8s, 16s). The failure counter goes back to zero 30 seconds after each successful restart, so a plugin that starts and then crashes keeps being retried. Plugger gives up only when the container cannot be started more than 5 times in a row: the plugin is then marked as **errored** and waits for a manual start. A plugin you stop stays stopped. All of this happens only under \`plugger run\`.`
+After \`retries\` (default 3) failed checks in a row the container is restarted. A daemon plugin whose container exits is restarted too. Restarts use exponential backoff (1s, 2s, 4s, 8s, 16s). A restart counts as failed when the container ends within 30 seconds of its start, or cannot be started. After 5 failed restarts in a row the plugin is marked as **errored** and waits for a manual start (\`plugger start\`, \`plugger restart\` or the dashboard), after which it is supervised again. A container that ran for 30 seconds or more starts a new count when it ends. A plugin you stop stays stopped. All of this happens only under \`plugger run\`.`
 },
 "ch3-building-your-own-plugin": {
     title: "Chapter 3: Building Your Own Plugin",
@@ -2377,6 +2424,7 @@ Every plugin container automatically receives these environment variables:
 | \`PCE_API_SECRET\` | API secret |
 | \`PLUGGER_URL\` | URL of the plugger dashboard |
 | \`PLUGGER_PLUGIN_NAME\` | This plugin's name |
+| \`PLUGGER_WEBHOOK_TOKEN\` | Token for the plugin's calls to plugger (publishing reports) |
 
 Python example:
 
@@ -2463,6 +2511,7 @@ Plugins publish reports with a single HTTP POST:
 
 \`\`\`bash
 curl -X POST "$PLUGGER_URL/api/reports/publish" \\
+  -H "Authorization: Bearer $PLUGGER_WEBHOOK_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{
     "plugin": "my-plugin",
@@ -2474,9 +2523,7 @@ curl -X POST "$PLUGGER_URL/api/reports/publish" \\
   }'
 \`\`\`
 
-The \`body\` field supports Markdown. The \`data\` field is an arbitrary JSON object that output handlers can use for structured processing.
-
-With TLS enabled, report publishing from plugins and \`plugger output test\` do not work, because both use plain HTTP. Set \`plugger.tls.enabled: false\` if you use the reporting framework.
+The \`body\` field supports Markdown. The \`data\` field is an arbitrary JSON object that output handlers can use for structured processing. Every container gets \`PLUGGER_WEBHOOK_TOKEN\`; with \`plugger.auth.enabled: true\`, \`/api/reports/publish\` accepts it in place of an API key.
 
 ## Config Side: Output Channels
 
@@ -2517,7 +2564,7 @@ plugger:
         severity: [warning, critical]
 \`\`\`
 
-A running \`plugger run\` loads outputs once at start. After changing outputs, restart \`plugger run\`; \`plugger reload\` re-reads \`config.yaml\` and restarts plugins but does not reload outputs.
+Outputs are loaded when \`plugger run\` starts and again on \`plugger reload\`: after editing \`config.yaml\`, or after \`plugger output add\` / \`plugger output remove\`, run \`plugger reload\`. An output added or removed on the dashboard's Reports page is active at once.
 
 ## Output Types
 
@@ -2599,7 +2646,7 @@ Add it to the \`newOutput()\` factory in \`internal/reports/router.go\` and its 
 
 ## Full config.yaml
 
-The global configuration file lives at \`~/.plugger/config.yaml\`; \`--config <path>\` selects another file. Settings come from this file: \`PLUGGER_\` environment variables are not read as overrides. \`DOCKER_HOST\` is honoured for the Docker socket.
+The global configuration file lives at \`~/.plugger/config.yaml\`; \`--config <path>\` selects another file (there is no \`PLUGGER_CONFIG\` variable). A \`PLUGGER_<SECTION>_<KEY>\` environment variable overrides a scalar setting of the file: \`PLUGGER_PCE_HOST\` for \`pce.host\`, \`PLUGGER_PLUGGER_TLS_ENABLED\` for \`plugger.tls.enabled\`, \`PLUGGER_PLUGGER_AUTH_MASTERKEY\` for \`plugger.auth.masterKey\`, \`PLUGGER_LOGGING_LEVEL\` for \`logging.level\`. The environment wins over the file, also over a value saved from the dashboard Settings page. Lists (outputs, API keys) are set in the file only. \`DOCKER_HOST\` is honoured for the Docker socket.
 
 \`\`\`yaml
 # PCE connection
@@ -2613,9 +2660,9 @@ pce:
 
 # Plugger settings
 plugger:
-  dataDir: /home/you/.plugger   # Data directory for state and volumes (plugger init writes the absolute path)
+  dataDir: ~/.plugger           # Data directory for state and volumes
   network: plugger-net          # Docker network for plugin containers
-  webhookToken: ""              # Token for event webhook endpoint (set one: a generated token is never shown in full)
+  webhookToken: ""              # Token for events and plugin reports (if empty: generated once, kept in <dataDir>/webhook.token)
 
   # TLS for the dashboard (plugger init writes enabled: true and a self-signed cert in ~/.plugger/tls/)
   # With self-signed: browsers show "unknown certificate" warnings until accepted
@@ -2693,7 +2740,7 @@ logging:
 | \`dataDir\` | string | \`~/.plugger\` | Root directory for all plugger data |
 | \`network\` | string | \`plugger-net\` | Docker network name for inter-plugin communication |
 | \`dockerSocket\` | string | _(auto)_ | Docker socket path (auto-detected, override for Colima/Podman) |
-| \`webhookToken\` | string | _(auto)_ | Bearer token for the \`/api/events/trigger\` endpoint. If empty, a random token is generated at startup, but only its first 8 characters are printed, so set one |
+| \`webhookToken\` | string | _(auto)_ | Token for the \`/api/events/trigger\` endpoint and for plugin reports. If empty, plugger generates one once and keeps it in \`<dataDir>/webhook.token\` |
 | \`tls.enabled\` | bool | \`false\` | Enable HTTPS for the dashboard (self-signed if no cert provided). \`plugger init\` writes \`true\` |
 | \`tls.certFile\` | string | | Path to TLS certificate file (BYO cert) |
 | \`tls.keyFile\` | string | | Path to TLS private key file (BYO key) |
@@ -2703,7 +2750,7 @@ logging:
 | \`auth.dashboard.sessionTTL\` | int | \`86400\` | Session cookie TTL in seconds |
 | \`outputs\` | list | \`[]\` | Report output channel configurations (see below) |
 
-**TLS note:** When \`tls.enabled: true\` without \`certFile\`/\`keyFile\`, plugger uses a self-signed certificate (\`plugger init\` generates it in \`~/.plugger/tls/\`). Browsers will show "unknown certificate" or TLS handshake errors until the cert is accepted. For local/dev use, set \`tls.enabled: false\` to use plain HTTP. With TLS enabled, report publishing from plugins and \`plugger output test\` do not work, because both use plain HTTP. Set \`plugger.tls.enabled: false\` if you use the reporting framework.
+**TLS note:** When \`tls.enabled: true\` without \`certFile\`/\`keyFile\`, plugger uses a self-signed certificate (\`plugger init\` generates it in \`~/.plugger/tls/\`). Browsers will show "unknown certificate" or TLS handshake errors until the cert is accepted. For local/dev use, set \`tls.enabled: false\` to use plain HTTP. Plugins may still use plain HTTP: with TLS enabled the dashboard port still answers plain HTTP for exactly three calls, \`POST /api/reports/publish\`, \`POST /api/events/trigger\` and \`GET /healthz\`; every other plain-HTTP request is redirected to \`https://\`.
 
 ## Output Channel Fields
 
@@ -2736,7 +2783,7 @@ Each entry in \`outputs[]\` supports:
 | \`sourcetype\` | string | splunk | Sourcetype (default: \`plugger:report\`) |
 | \`tlsSkipVerify\` | bool | splunk | Skip TLS certificate verification |
 
-Outputs can also be managed via CLI (\`plugger output add/list/remove/test\`) and the dashboard (/reports page). CLI/dashboard-managed outputs are stored in \`outputs.json\` and merged with config.yaml outputs at startup. A running \`plugger run\` loads outputs once at start: after adding or removing an output, restart \`plugger run\` (\`plugger reload\` does not reload outputs).
+Outputs can also be managed via CLI (\`plugger output add/list/remove/test\`) and the dashboard (/reports page). CLI/dashboard-managed outputs are stored in \`outputs.json\` and merged with config.yaml outputs. Outputs are loaded when \`plugger run\` starts, again on \`plugger reload\`, and at once when an output is added or removed on the dashboard's Reports page. After \`plugger output add\` / \`plugger output remove\` or a config edit, run \`plugger reload\`.
 
 ## Plugin plugin.yaml Fields
 
@@ -2793,7 +2840,7 @@ Every plugin container receives the following environment variables automaticall
 | \`PCE_API_SECRET\` | \`pce.apiSecret\` | API secret |
 | \`PLUGGER_URL\` | fixed | Always \`http://host.docker.internal:8800\` |
 | \`PLUGGER_PLUGIN_NAME\` | computed | Name of the current plugin |
-| \`PLUGGER_WEBHOOK_TOKEN\` | \`plugger.webhookToken\` | Only when \`webhookToken\` is set |
+| \`PLUGGER_WEBHOOK_TOKEN\` | \`plugger.webhookToken\` | The configured token, or the one plugger generated into \`<dataDir>/webhook.token\` |
 | \`PYTHONUNBUFFERED\` | fixed | Always \`1\` |
 
 Plus any custom variables declared in \`plugin.yaml\` \`env[]\` and \`metadata.yaml\` \`config[]\`. \`PCE_TLS_SKIP_VERIFY\` is not injected: a plugin gets it only if its own \`plugin.yaml\` or \`metadata.yaml\` declares it.`
@@ -2866,9 +2913,9 @@ plugger:
     keyFile: /etc/plugger/tls/key.pem
 \`\`\`
 
-With TLS enabled, the dashboard is served over HTTPS only. Without \`plugger.tls.enabled: true\` (a hand-written config, or one from an older init) it serves plain HTTP at \`http://localhost:8800\`.
+With TLS enabled, the dashboard is served over HTTPS; \`http://localhost:8800\` in a browser is redirected to \`https://localhost:8800\`. Without \`plugger.tls.enabled: true\` (a hand-written config, or one from an older init) it serves plain HTTP at \`http://localhost:8800\`.
 
-With TLS enabled, report publishing from plugins and \`plugger output test\` do not work, because both use plain HTTP. Set \`plugger.tls.enabled: false\` if you use the reporting framework.
+Plugins may still use plain HTTP: with TLS enabled the dashboard port still answers plain HTTP for exactly three calls, \`POST /api/reports/publish\`, \`POST /api/events/trigger\` and \`GET /healthz\`; every other plain-HTTP request is redirected to \`https://\`. Changes under \`plugger.tls\` need a restart of \`plugger run\`.
 
 ## API Authentication
 
@@ -2898,7 +2945,7 @@ plugger auth revoke-key pk_soc_xxx
 
 When authentication is disabled (\`auth.enabled: false\`, the default), all endpoints are open. The \`/healthz\` endpoint is always open regardless of auth settings.
 
-With authentication enabled, every route except \`/healthz\` and \`/login\` needs an API key (Bearer header, \`?token=\`, or a dashboard session), including \`/api/reports/publish\` and \`/api/events/trigger\`. Plugins publish reports with only the webhook token as Bearer, which is not an API key, so with authentication enabled their reports are answered 401. The per-plugin \`read\` / \`write\` levels apply only to \`/plugins/{name}/...\` and \`/api/plugins/{name}/...\`; every other dashboard route needs just a key with \`dashboard: true\` (changing the PCE connection on \`/settings\` also needs \`access: write\`). Changes under \`plugger.auth\` need a restart of \`plugger run\`.
+With authentication enabled, every route except \`/healthz\` and \`/login\` needs an API key (Bearer header, \`?token=\`, or a dashboard session). \`/api/reports/publish\` and \`/api/events/trigger\` also accept the webhook token (Bearer header or \`?token=\`) instead of an API key, so plugin reports work with authentication on. The per-plugin \`read\` / \`write\` levels apply to \`/plugins/{name}/...\` and \`/api/plugins/{name}/...\`. Every other dashboard route needs a key with \`dashboard: true\`, and changes there (the all-plugins Config page, registry installs, adding, removing and testing outputs, the PCE connection) also need \`access: write\`: a key with read access can view these pages but not change anything. Signing out and publishing a report do not need write access. Changes under \`plugger.auth\` need a restart of \`plugger run\`.
 
 ## Config Reload
 
@@ -2914,7 +2961,7 @@ Or send SIGHUP to the running process:
 kill -HUP $(pgrep plugger)
 \`\`\`
 
-This re-reads \`config.yaml\` and restarts all plugins with the updated credentials and settings; a plugin that had been stopped is started again. Output channels and \`plugger.auth\` settings are not reloaded: they need a restart of \`plugger run\`. Useful for credential rotation — update the API key in config, send SIGHUP, and all plugins restart with the new credentials.
+This re-reads \`config.yaml\`, loads the outputs again, and restarts all plugins with the updated credentials and settings; a plugin that had been stopped is started again. Changes under \`plugger.auth\` and \`plugger.tls\` are not picked up: they need a restart of \`plugger run\`. Useful for credential rotation — update the API key in config, send SIGHUP, and all plugins restart with the new credentials.
 
 ## Credential Rotation
 
@@ -2941,7 +2988,7 @@ The plugin store is written atomically, with fsync:
 
 If \`plugins.json\` is corrupted, plugger automatically recovers from \`plugins.json.bak\`. If both are corrupted, delete both files and reinstall your plugins.
 
-Cross-process locking via \`flock\` prevents concurrent writes from multiple plugger instances.
+Cross-process locking via \`flock\` prevents concurrent writes from multiple plugger instances. A second \`plugger run\` on the same data directory is refused.
 
 ## Monitoring
 
@@ -2963,7 +3010,7 @@ Daemon plugins that declare a \`health\` section are monitored automatically: af
 
 \`/api/metrics\` and the dashboard Metrics page add a \`health\` value (\`healthy\`, \`unhealthy\`, \`idle\`) derived from that state.
 
-Under \`plugger run\`, a daemon plugin whose container exits is restarted with exponential backoff: 1s, 2s, 4s, 8s, 16s. A restart forced by a failed health check counts as a failure too. The failure counter goes back to zero 30 seconds after each successful restart, so a plugin that starts and then crashes keeps being retried. Plugger gives up only when more than 5 restarts in a row fail without such a reset, in practice when the container cannot be started at all: the plugin is then marked errored and waits for a manual start. A plugin stopped from the CLI or dashboard stays stopped.
+Under \`plugger run\`, a daemon plugin whose container exits is restarted with exponential backoff: 1s, 2s, 4s, 8s, 16s. A restart counts as failed when the container ends within 30 seconds of its start (or cannot be started). After 5 failed restarts in a row the plugin is marked errored and plugger waits for a manual start (\`plugger start\`, \`plugger restart\` or the dashboard), after which it is supervised again. A container that ran for 30 seconds or more starts a new count when it ends; a restart forced by failed health checks counts as failed unless the container had been up for 10 minutes or more. A plugin stopped from the CLI or dashboard stays stopped.
 
 ### Monitoring Integration
 
@@ -3427,13 +3474,22 @@ logging:
   format: text       # text | json
 \`\`\`
 
-Settings come from \`config.yaml\`; \`plugger --config <path>\` selects another file. \`PLUGGER_\` environment variables are not read as overrides. \`DOCKER_HOST\` is honoured for the Docker socket.
+\`plugger --config <path>\` selects another file. A \`PLUGGER_<SECTION>_<KEY>\` environment variable overrides a scalar setting of the file, and wins over it (also over a value saved from the dashboard Settings page):
+
+\`\`\`bash
+export PLUGGER_PCE_HOST=pce.example.com          # pce.host
+export PLUGGER_PCE_APISECRET=secret_xxx          # pce.apiSecret
+export PLUGGER_PLUGGER_AUTH_MASTERKEY=pk_xxx     # plugger.auth.masterKey
+export PLUGGER_LOGGING_LEVEL=debug               # logging.level
+\`\`\`
+
+Lists (outputs, API keys) are set in the file only. There is no \`PLUGGER_CONFIG\`: the file is chosen with \`--config\`. \`DOCKER_HOST\` is honoured for the Docker socket. A leading \`~\` is expanded in \`plugger.dataDir\`, \`plugger.tls.certFile\`, \`plugger.tls.keyFile\` and \`logging.file\`.
 
 ## Dashboard TLS
 
-\`plugger init\` writes \`plugger.tls.enabled: true\` and generates a self-signed certificate in \`~/.plugger/tls/\` (\`cert.pem\`, \`key.pem\`). With that config \`plugger run\` and \`plugger dashboard\` serve HTTPS only, at \`https://localhost:8800\`. Without \`plugger.tls.enabled: true\` (a hand-written config, or one from an older init) they serve plain HTTP at \`http://localhost:8800\`. To use your own certificate, set \`plugger.tls.certFile\` and \`plugger.tls.keyFile\`.
+\`plugger init\` writes \`plugger.tls.enabled: true\` and generates a self-signed certificate in \`~/.plugger/tls/\` (\`cert.pem\`, \`key.pem\`). With that config \`plugger run\` and \`plugger dashboard\` serve HTTPS at \`https://localhost:8800\`; \`http://localhost:8800\` in a browser is redirected there. Without \`plugger.tls.enabled: true\` (a hand-written config, or one from an older init) they serve plain HTTP at \`http://localhost:8800\`. To use your own certificate, set \`plugger.tls.certFile\` and \`plugger.tls.keyFile\`.
 
-With TLS enabled, report publishing from plugins and \`plugger output test\` do not work, because both use plain HTTP. Set \`plugger.tls.enabled: false\` if you use the reporting framework.
+Plugins may still use plain HTTP: with TLS enabled the dashboard port still answers plain HTTP for exactly three calls, \`POST /api/reports/publish\`, \`POST /api/events/trigger\` and \`GET /healthz\`; every other plain-HTTP request is redirected to \`https://\`.
 
 ## Installing Plugins
 
@@ -3468,7 +3524,7 @@ Four install sources:
 Interactive setup wizard — auto-detects Docker, configures PCE connection, generates a self-signed TLS certificate for the dashboard. Safe to run multiple times. Flag: \`--non-interactive\` (skip the prompts).
 
 ### \`plugger run\`
-Start all enabled plugins with scheduling, health checks, and dashboard.
+Start all enabled plugins with scheduling, health checks, and dashboard. A second \`plugger run\` on the same data directory is refused (\`plugger is already running for <dir> (PID n)\`).
 
 | Flag | Default | Description |
 |------|---------|-------------|
@@ -3537,10 +3593,10 @@ Manage API keys for authentication. Subcommands:
 Manage registries: \`repo list\` (alias \`ls\`), \`repo add <name> <url>\`, \`repo remove <name>\` (alias \`rm\`).
 
 ### \`plugger output\`
-Manage report output channels: \`output add <name> --type slack|teams|email|webhook|splunk ...\`, \`output list\`, \`output remove <name>\`, \`output test <name>\`. A running \`plugger run\` loads outputs once at start: restart it after \`output add\` or \`output remove\` (\`plugger reload\` does not reload outputs). \`output test\` speaks plain HTTP and sends no API key, so it fails against a dashboard that serves HTTPS or has authentication enabled.
+Manage report output channels: \`output add <name> --type slack|teams|email|webhook|splunk ...\`, \`output list\`, \`output remove <name>\`, \`output test <name>\`. After \`output add\` or \`output remove\`, run \`plugger reload\` so the running \`plugger run\` loads the change (no restart needed). \`output test\` asks the running dashboard to send a test report: it uses \`https://\` when TLS is on, trusts the dashboard's certificate, and signs in with \`plugger.auth.masterKey\` when authentication is on.
 
 ### \`plugger reload\`
-Send SIGHUP to the running \`plugger run\`: it re-reads \`config.yaml\` and restarts the plugins with the new values. Output channels are not reloaded.
+Send SIGHUP to the running \`plugger run\`: it re-reads \`config.yaml\`, loads the outputs again and restarts the plugins with the new values. Changes under \`plugger.auth\` and \`plugger.tls\` need a restart of \`plugger run\`.
 
 ### \`plugger self-update\`
 Update the \`plugger\` binary to the latest release, checked against the published \`SHA256SUMS\`. \`--force\` updates even when already on the latest version or on a dev build. Alias: \`plugger selfupdate\`.
@@ -3627,7 +3683,7 @@ info:
 
 ## Environment Variables
 
-Every plugin container receives: \`PCE_HOST\`, \`PCE_PORT\`, \`PCE_ORG_ID\`, \`PCE_API_KEY\`, \`PCE_API_SECRET\`, \`PLUGGER_PLUGIN_NAME\`, \`PLUGGER_URL\`, \`PYTHONUNBUFFERED=1\`, and \`PLUGGER_WEBHOOK_TOKEN\` when \`plugger.webhookToken\` is set, plus custom vars from manifest and metadata. \`PCE_TLS_SKIP_VERIFY\` is not injected: a plugin gets it only if its own \`plugin.yaml\` or \`metadata.yaml\` declares it.
+Every plugin container receives: \`PCE_HOST\`, \`PCE_PORT\`, \`PCE_ORG_ID\`, \`PCE_API_KEY\`, \`PCE_API_SECRET\`, \`PLUGGER_PLUGIN_NAME\`, \`PLUGGER_URL\`, \`PYTHONUNBUFFERED=1\` and \`PLUGGER_WEBHOOK_TOKEN\`, plus custom vars from manifest and metadata. \`PCE_TLS_SKIP_VERIFY\` is not injected: a plugin gets it only if its own \`plugin.yaml\` or \`metadata.yaml\` declares it.
 
 ## Templates
 
@@ -3636,13 +3692,16 @@ Every plugin container receives: \`PCE_HOST\`, \`PCE_PORT\`, \`PCE_ORG_ID\`, \`P
 - **Python** — Illumio SDK pre-installed for rapid development
 - **JavaScript** — Node.js with no dependencies (built-in \`https\` module); \`-t javascript\` or \`-t js\`
 
+All four templates copy \`plugin.yaml\` and \`metadata.yaml\` into \`/.plugger/\`. The shell, Python and JavaScript templates declare \`PLUGIN_MODE\` in \`plugin.yaml\` (change its default together with \`schedule.mode\`); the Python and JavaScript templates declare and read \`PCE_TLS_SKIP_VERIFY\`.
+
 ## Illumio SDK Quick Reference
 
 \`\`\`python
 from illumio import PolicyComputeEngine
 pce = PolicyComputeEngine(url=os.environ["PCE_HOST"], port=os.environ["PCE_PORT"])
 pce.set_credentials(username=os.environ["PCE_API_KEY"], password=os.environ["PCE_API_SECRET"])
-pce.set_tls_settings(verify=False)
+skip = os.environ.get("PCE_TLS_SKIP_VERIFY", "true").lower() in ("true", "1", "yes")
+pce.set_tls_settings(verify=not skip)
 \`\`\`
 
 ## Web UI via Reverse Proxy
@@ -3686,10 +3745,11 @@ Under \`plugger run\`, a daemon plugin whose container exits is restarted with e
 | 3 | 4s |
 | 4 | 8s |
 | 5 | 16s |
+| after 5 failed restarts in a row | errored |
 
-The failure counter goes back to zero 30 seconds after each successful restart, whether or not that container is still running, so a plugin that starts and then crashes keeps being retried (the backoff starts over). Plugger gives up only when more than 5 restarts in a row fail without such a reset, in practice when the container cannot be started at all: the plugin is then marked errored and waits for a manual start (\`plugger start\`, \`plugger restart\` or the dashboard), after which it is supervised again.
+A restart counts as failed when the container ends within 30 seconds of its start (or cannot be started). After 5 failed restarts in a row the plugin is marked errored and plugger waits for a manual start (\`plugger start\`, \`plugger restart\` or the dashboard), after which it is supervised again. A container that ran for 30 seconds or more starts a new count when it ends.
 
-Health checks run for daemon plugins only: after \`retries\` (default 3) failed checks in a row the container is restarted, and that restart counts as a failure too.
+Health checks run for daemon plugins only: after \`retries\` (default 3) failed checks in a row the container is restarted, and that restart counts as failed unless the container had been up for 10 minutes or more.
 
 A plugin stopped from the CLI or dashboard stays stopped, a manual restart is adopted rather than raced, and an uninstalled plugin is not brought back. \`plugger reload\` and every start of \`plugger run\` start every installed plugin, including ones that had been stopped. A plugin installed while \`plugger run\` is running is not scheduled or supervised until \`plugger run\` is restarted.
 
@@ -3732,7 +3792,7 @@ plugger auth revoke-key pk_soc_xxx
 
 When auth is disabled (\`enabled: false\`, the default), all endpoints are open. The \`/healthz\` endpoint is always open regardless of auth settings.
 
-With authentication enabled, every route except \`/healthz\` and \`/login\` needs an API key (Bearer header, \`?token=\`, or a dashboard session), including \`/api/reports/publish\` and \`/api/events/trigger\`. Plugins publish reports with only the webhook token as Bearer, which is not an API key, so with authentication enabled their reports are answered 401. The per-plugin \`read\` / \`write\` levels apply only to \`/plugins/{name}/...\` and \`/api/plugins/{name}/...\`; every other dashboard route needs just a key with \`dashboard: true\` (changing the PCE connection on \`/settings\` also needs \`access: write\`). Changes under \`plugger.auth\` need a restart of \`plugger run\`.
+With authentication enabled, every route except \`/healthz\` and \`/login\` needs an API key (Bearer header, \`?token=\`, or a dashboard session). \`/api/reports/publish\` and \`/api/events/trigger\` also accept the webhook token (Bearer header or \`?token=\`) instead of an API key, so plugin reports work with authentication on. The per-plugin \`read\` / \`write\` levels apply to \`/plugins/{name}/...\` and \`/api/plugins/{name}/...\`. Every other dashboard route needs a key with \`dashboard: true\`, and changes there (the all-plugins Config page, registry installs, adding, removing and testing outputs, the PCE connection) also need \`access: write\`: a key with read access can view these pages but not change anything. Signing out and publishing a report do not need write access. Changes under \`plugger.auth\` need a restart of \`plugger run\`.
 
 ## Monitoring
 
@@ -3782,13 +3842,13 @@ The address is \`https://localhost:8800\` (self-signed certificate, generated by
 
 ### Authentication
 
-Set \`webhookToken\` in config. If it is empty, plugger generates a random token at each start and shows only its first 8 characters, so a sender cannot use it; that token is not passed to containers.
+The token is \`plugger.webhookToken\` from the config. If that is empty, plugger generates one once and keeps it in \`<dataDir>/webhook.token\`: an external sender uses the configured token, or the content of that file. Every plugin container gets it as \`PLUGGER_WEBHOOK_TOKEN\`.
 
-With authentication enabled (\`plugger.auth.enabled: true\`) this endpoint also needs an API key with \`dashboard: true\`: send the API key as the Bearer header and the webhook token as \`?token=\`.
+With authentication enabled (\`plugger.auth.enabled: true\`) this endpoint still accepts the webhook token (Bearer header or \`?token=\`) instead of an API key.
 
 ## Connecting pce-events
 
-pce-events runs as a plugin container; \`host.docker.internal\` is the host name Plugger gives containers for itself in \`PLUGGER_URL\`. The \`http://\` URL below needs a dashboard that serves plain HTTP (\`plugger.tls.enabled: false\`). In pce-events \`config.yaml\`, add a webhook watcher:
+pce-events runs as a plugin container; \`host.docker.internal\` is the host name Plugger gives containers for itself in \`PLUGGER_URL\`. The \`http://\` URL below also works with TLS on, because the dashboard port answers \`POST /api/events/trigger\` over plain HTTP. In pce-events \`config.yaml\`, add a webhook watcher:
 
 \`\`\`yaml
 watchers:
@@ -3906,7 +3966,7 @@ plugger install ai-security-report
 | GET | \`/healthz\` | Health check |
 | GET | \`/api/report\` | Latest report data |
 | GET | \`/api/report/history\` | Historical report list |
-| GET | \`/api/report/{ts}\` | Specific historical report; \`{ts}\` is a fragment of the report file name, e.g. \`20261224_101112\` |
+| GET | \`/api/report/{ts}\` | Specific historical report; \`{ts}\` is the report's \`timestamp\` from \`/api/report/history\`, or a fragment of the report file name, e.g. \`20261224_101112\` |
 | POST | \`/api/scan\` | Trigger immediate scan |
 | GET | \`/api/config\` | Configuration (no secrets) |`
 },
@@ -3943,6 +4003,7 @@ To enable AI-powered analysis, configure one of:
 | \`POLL_INTERVAL\` | \`3600\` | Seconds between analysis runs |
 | \`LOOKBACK_HOURS\` | \`24\` | Hours of traffic history to analyze |
 | \`MAX_RESULTS\` | \`10000\` | Maximum flows per query |
+| \`MIN_FLOWS\` | \`10\` | Blocked connections below which a cross-scope pair is classified as noise in \`/api/report\` |
 | \`AI_PROVIDER\` | _(empty)_ | AI provider: \`anthropic\`, \`openai\`, or \`ollama\` |
 | \`AI_API_KEY\` | _(empty)_ | API key for the AI provider |
 | \`AI_MODEL\` | _(empty)_ | Model name override |
@@ -4565,13 +4626,13 @@ plugger install workload-isolator --env AUTH_TOKEN=YOUR_TOKEN
 
 ## Features
 
-- Bearer token authentication on the isolate, release and bulk endpoints and on \`/api/isolated\` and \`/api/audit\` (header or \`?token=\`); \`/api/state\`, the dashboard and \`/healthz\` are unauthenticated
+- Token authentication on every \`/api/*\` endpoint when \`AUTH_TOKEN\` is set (\`Authorization: Bearer\` header, \`X-Auth-Token\` header or \`?token=\`); the dashboard asks for the token, \`/healthz\` needs none
 - Dry-run mode (preview without acting)
 - Auto-release TTL (per-request or global default)
 - Bulk isolation with confirmation gate
 - Slack/Teams notifications on isolate/release
 - Audit trail of isolate and release events
-- Isolation records and the audit trail are kept in memory only and are lost when the container restarts
+- Isolation records and the audit trail (last 1,000 entries) are saved in \`/data\`, so auto-release and release still work after a container restart
 - Dashboard with quick-isolate form and active isolation list`
 },
 "infoblox-ipam-sync": {
@@ -4612,6 +4673,7 @@ plugger install infoblox-ipam-sync --env INFOBLOX_HOST=infoblox.example.com --en
 | \`MATCH_BY\` | \`ip\` | Match strategy: \`ip\`, \`hostname\`, or \`both\` |
 | \`BATCH_SIZE\` | \`50\` | Operations per WAPI batch request |
 | \`CREATE_EA_DEFS\` | \`true\` | Auto-create EA definitions on Infoblox |
+| \`SYNC_IPLISTS\` | \`true\` | Sync Infoblox networks to Illumio IP Lists (written in \`infoblox-to-illumio\` mode, previewed in \`analytics\`) |
 
 ## Label Mapping (Illumio to Infoblox)
 
@@ -5034,7 +5096,7 @@ An object is unused when this plugin finds no workload, rule, ruleset scope, bou
 
 **Draft only** = created in draft, not yet provisioned. **Pending delete** = exists in active policy but has been removed from draft. **Missing** = a rule references an href that is not in the fetched catalog.
 
-With \`INCLUDE_DRAFT=false\` draft policy is not indexed, so every in-use IP list, service and label group is shown as **pending delete**. Ignore that status in this mode.
+With \`INCLUDE_DRAFT=false\` draft policy is not indexed, so **draft only** and **pending delete** are not reported.
 
 ## Configuration
 
@@ -5105,7 +5167,6 @@ plugger install app-dependency-intel
 | \`LOOKBACK_DAYS\` | \`30\` | Days of traffic history to analyze for dependencies |
 | \`MAX_FLOWS\` | \`200000\` | Maximum traffic flows to process per scan |
 | \`SCAN_INTERVAL\` | \`3600\` | Seconds between analysis runs (minimum 300) |
-| \`GROUP_BY\` | \`app,env\` | Not used by the plugin at present: applications are always grouped by their app and env labels |
 | \`HUB_THRESHOLD\` | \`4\` | Minimum consumers to flag a provider as an infrastructure hub |
 | \`SPOF_THRESHOLD\` | \`1\` | Maximum provider workloads before SPOF warning triggers |
 | \`PCE_TLS_SKIP_VERIFY\` | \`true\` | Skip TLS certificate verification |
@@ -5167,9 +5228,8 @@ The pipeline view shows workload counts at each stage: Idle (with compatibility 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | \`SCAN_INTERVAL\` | \`3600\` | Seconds between fleet scans (minimum 300) |
-| \`OFFLINE_THRESHOLD_HOURS\` | \`24\` | Not used by the plugin at present — offline status is the workload's \`online\` flag from the PCE |
 | \`STALE_HEARTBEAT_HOURS\` | \`48\` | Hours since last heartbeat before flagging as stale |
-| \`TARGET_VEN_VERSION\` | _(auto-detect)_ | Target VEN version for upgrade readiness; empty picks the highest version string in the fleet (string comparison, not numeric — set it explicitly if your versions do not sort that way) |
+| \`TARGET_VEN_VERSION\` | _(auto-detect)_ | Target VEN version for upgrade readiness; empty means auto-detect the highest version in the fleet (versions are compared number by number, so \`22.5.10\` is higher than \`22.5.9\`) |
 | \`PCE_TLS_SKIP_VERIFY\` | \`true\` | Skip TLS certificate verification |
 
 ## Fleet Health Score
@@ -5197,7 +5257,7 @@ curl -X POST http://<plugger-host>:<host-port>/api/progress \\
   -d '{"filter": "idle_compat_pass", "to_mode": "visibility_only", "max_batch": 50}'
 \`\`\`
 
-Available filters: \`idle_compat_pass\`, \`idle_compat_fail\`, \`idle_compat_unknown\` (idle workloads with compat pass **or** unknown, i.e. no known failures), \`idle_all\`, \`visibility_ready\`, \`visibility_all\`. A batch is limited to 50 workloads by default and 200 at most.
+Available filters: \`idle_compat_pass\`, \`idle_compat_fail\`, \`idle_compat_unknown\`, \`idle_no_known_issues\` (idle workloads with compat pass or unknown), \`idle_all\`, \`visibility_ready\`, \`visibility_all\`. A batch is limited to 50 workloads by default and 200 at most.
 
 Valid progression paths: idle to visibility/selective/full, visibility to selective/full, selective to full.
 
@@ -5213,7 +5273,7 @@ Valid progression paths: idle to visibility/selective/full, visibility to select
 | GET | \`/api/health\` | Agent health: online/offline, stale heartbeats, errors |
 | GET | \`/api/versions\` | Version distribution, target version, upgrade readiness |
 | GET | \`/api/export/json\` | Download full fleet snapshot as JSON file |
-| POST | \`/api/scan\` | Request a fleet scan; it runs at the next scan cycle (up to \`SCAN_INTERVAL\` seconds later), not immediately |
+| POST | \`/api/scan\` | Trigger an immediate fleet scan (\`409\` while a scan is running) |
 | POST | \`/api/progress\` | Batch progression operation (\`"dry_run": true\` previews it) |
 
 ## Key Features
@@ -5342,11 +5402,11 @@ VMware is the most common hypervisor in enterprise. Thousands of VMs that may no
 | Mode | Direction | What It Does |
 |------|-----------|-------------|
 | \`analytics\` (default) | Read-only | Discovers VMs, shows tag mapping, previews what would sync |
-| \`import\` | vCenter to PCE | Creates unmanaged workloads for unmatched VMs + applies labels from tags/folders, updates labels on matched workloads |
-| \`export\` | PCE to vCenter | Pushes Illumio labels as vCenter tags on matched VMs |
+| \`import\` (alias \`vcenter-to-illumio\`) | vCenter to PCE | Creates unmanaged workloads for unmatched VMs + applies labels from tags/folders, updates labels on matched workloads |
+| \`export\` (alias \`illumio-to-vcenter\`) | PCE to vCenter | Pushes Illumio labels as vCenter tags on matched VMs |
 | \`bidirectional\` | Both | Import + export in one cycle |
 
-Any other \`MODE\` value writes nothing and behaves like \`analytics\`.
+Any other \`MODE\` value is logged as unknown and treated as \`analytics\`.
 
 ## Configuration
 
@@ -5355,13 +5415,15 @@ Any other \`MODE\` value writes nothing and behaves like \`analytics\`.
 | \`VCENTER_HOST\` | _(required)_ | vCenter Server hostname or IP |
 | \`VCENTER_USER\` | _(required)_ | Username (e.g., \`administrator@vsphere.local\`) |
 | \`VCENTER_PASSWORD\` | _(required)_ | Password |
-| \`VCENTER_SSL_VERIFY\` | \`false\` | Not used by the plugin at present — the vCenter TLS certificate is never verified |
-| \`MODE\` | \`analytics\` | \`analytics\`, \`import\`, \`export\`, \`bidirectional\` |
+| \`VCENTER_PORT\` | \`443\` | vCenter HTTPS port (inventory connection and tag REST API) |
+| \`VCENTER_SSL_VERIFY\` | \`false\` | Verify the vCenter TLS certificate (inventory connection and tag REST API) |
+| \`MODE\` | \`analytics\` | \`analytics\`, \`import\` (or \`vcenter-to-illumio\`), \`export\` (or \`illumio-to-vcenter\`), \`bidirectional\` |
 | \`SYNC_INTERVAL\` | \`3600\` | Seconds between sync cycles |
 | \`TAG_MAPPING\` | _(default)_ | JSON: vCenter tag category to Illumio label key (replaces the default mapping) |
-| \`CREATE_UNMANAGED\` | \`true\` | Not used by the plugin at present — \`import\` and \`bidirectional\` always create unmanaged workloads for unmatched VMs |
 | \`FOLDER_TO_LABEL\` | \`false\` | Derive labels from VM folder hierarchy |
-| \`VM_FILTER\` | _(empty)_ | Not used by the plugin at present — all VMs are included |
+| \`FOLDER_MAPPING\` | _(default)_ | JSON: folder depth to Illumio label key, used when \`FOLDER_TO_LABEL=true\` (empty = \`{"0": "env", "1": "role"}\`) |
+| \`SKIP_TEMPLATES\` | \`true\` | Skip VM templates |
+| \`POWER_STATE_FILTER\` | \`all\` | Only include VMs in this power state: \`all\`, \`poweredOn\`, \`poweredOff\` or \`suspended\` |
 
 ## Tag-to-Label Mapping
 
@@ -5423,7 +5485,7 @@ plugger install network-discovery
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| \`POLL_INTERVAL\` | \`3600\` | Seconds between traffic scan cycles |
+| \`POLL_INTERVAL\` | \`3600\` | Seconds between traffic scan cycles (minimum 300) |
 | \`LOOKBACK_HOURS\` | \`24\` | Hours of traffic history to scan |
 | \`MAX_RESULTS\` | \`10000\` | Maximum flows per query |
 | \`INTERNAL_SUBNETS\` | \`10.0.0.0/8,172.16.0.0/12,192.168.0.0/16\` | Comma-separated CIDRs for internal networks |
@@ -5519,7 +5581,7 @@ There is no native Rapid7 parser yet. The supported path is the one Illumio's ow
 1. In the InsightVM console open **Reports → Create a report → Export**, choose the **QualysGuard Compatible XML Export** template, scope it to the sites, asset groups or scan you want, and generate it. Over the API: \`POST /api/3/reports\` with \`"format": "qualys-xml"\`, then generate and download the latest output.
 2. Upload the file through the dashboard with **Qualys XML** selected, or drop it into \`/data/imports/\` with \`SCANNER_TYPE=qualys-file\`.
 
-The import is labelled **qualys** in the PCE. The Qualys parser expects severities 1–5. Rapid7 rates 1–10; if an export carries a severity outside 1–5, parsing stops at the first such entry: detections before it are still imported, the rest are lost (zero detections if it is the first entry), and the container log shows "XML parsing encountered errors (recovered): Unknown severity level found" — if you hit that, attach a sanitized export to an issue so the parser can learn Rapid7's scale. Rapid7's native XML Export 2.0 is the planned native format.
+The import is labelled **qualys** in the PCE. The Qualys parser expects severities 1–5. Rapid7 rates 1–10; if an export carries a severity outside 1–5, parsing stops at the first such entry: detections before it are still imported, the rest are lost (zero detections if it is the first entry). The import result then carries a \`warning\` ("Parsing stopped early: Unknown severity level found ..."), the same line appears in the dashboard's Import Log, and the container log shows "XML parsing encountered errors (recovered): Unknown severity level found" — if you hit that, attach a sanitized export to an issue so the parser can learn Rapid7's scale. Rapid7's native XML Export 2.0 is the planned native format.
 
 ### API Pull
 
@@ -5546,6 +5608,7 @@ Connect directly to scanner APIs for automated, scheduled imports:
 | \`IMPORT_FILE\` | (empty) | Path to scan file inside the container. If empty with a file scanner type, the newest matching file in \`/data/imports/\` is used |
 | \`POLL_INTERVAL\` | \`3600\` | Seconds between automatic import runs (file and API scanner types). For manual imports only, leave \`SCANNER_TYPE\` empty |
 | \`PCE_TLS_SKIP_VERIFY\` | \`true\` | Skip TLS certificate verification for the PCE |
+| \`DEBUG\` | \`false\` | Start with debug mode on (it can also be toggled in the dashboard) |
 
 ## How the Pipeline Works
 

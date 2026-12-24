@@ -53,6 +53,8 @@ plugger run [flags]
 6. Embeds the web dashboard and prints its address (`https://` when `plugger.tls.enabled` is true, as `plugger init` sets it; otherwise `http://`)
 7. Handles SIGTERM/SIGINT for graceful shutdown, and SIGHUP for [`plugger reload`](#plugger-reload)
 
+Only one `plugger run` can run per data directory: a second one is refused and names the PID of the first.
+
 **Examples:**
 ```bash
 plugger run                         # Default: dashboard on localhost:8800
@@ -383,9 +385,9 @@ plugger output list
 plugger output test soc-slack
 ```
 
-A running `plugger run` loads its outputs once, when it starts. After `output add` or `output remove`, stop and start `plugger run` for the change to take effect; `plugger reload` does not reload outputs.
+A running `plugger run` loads its outputs when it starts and again on `plugger reload`. After `output add` or `output remove`, run `plugger reload`. Outputs added or removed on the dashboard's Reports page are active at once.
 
-`output test` asks the running dashboard to send a test report (default address `127.0.0.1:8800`). It speaks plain HTTP and sends no API key, so against a dashboard that serves HTTPS or has authentication enabled use the Send Test Message button on the dashboard's `/reports` page instead.
+`output test` asks the running dashboard to send a test report (default address `127.0.0.1:8800`). It uses HTTPS when `plugger.tls.enabled` is true and trusts the dashboard's certificate; when authentication is on it signs in with `plugger.auth.masterKey` from the config.
 
 ---
 
@@ -397,7 +399,7 @@ Reload the configuration without stopping the orchestrator.
 plugger reload
 ```
 
-Sends SIGHUP to the running `plugger run` (found through `plugger.pid` in the data directory). It re-reads `config.yaml` and restarts every scheduled plugin with the new values, for example after changing the PCE connection. The dashboard stays up. Output channels are not reloaded.
+Sends SIGHUP to the running `plugger run` (found through `plugger.pid` in the data directory). It re-reads `config.yaml`, loads the outputs again and restarts every scheduled plugin with the new values, for example after changing the PCE connection. The dashboard stays up. Changes under `plugger.auth` and `plugger.tls` need a restart of `plugger run`.
 
 ---
 

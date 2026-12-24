@@ -92,7 +92,7 @@ plugger:
   webhookToken: "your-secret-token"
 ```
 
-Set it explicitly. If `webhookToken` is empty, plugger generates a random token at each start and shows only its first 8 characters, so callers cannot use it; that token is also not passed to containers as `PLUGGER_WEBHOOK_TOKEN`.
+If `webhookToken` is empty, plugger generates a token once and keeps it in `<dataDir>/webhook.token` (by default `~/.plugger/webhook.token`, readable only by the plugger user). An external sender of events uses the configured token, or the content of that file. Every container gets the token as `PLUGGER_WEBHOOK_TOKEN`.
 
 **Usage:**
 
@@ -106,19 +106,12 @@ curl -k "https://localhost:8800/api/events/trigger?token=YOUR_TOKEN" ...
 
 ### With Dashboard Authentication Enabled
 
-With `plugger.auth.enabled: true` (see the [Operations Guide](operations.md#authentication)), `/api/events/trigger` and `/api/events/stats` need an API key like every other route. A request that carries only the webhook token is answered 401. Send an API key that has `dashboard: true` in the `Authorization: Bearer` header, and the webhook token as `?token=`:
-
-```bash
-curl -k -X POST "https://localhost:8800/api/events/trigger?token=YOUR_TOKEN" \
-  -H "Authorization: Bearer pk_your_api_key" \
-  -H "Content-Type: application/json" \
-  -d '{"event_type": "workload.create"}'
-```
+With `plugger.auth.enabled: true` (see the [Operations Guide](operations.md#authentication)), `/api/events/trigger` still accepts the webhook token alone, as a Bearer header or as `?token=`; no API key is needed. `/api/events/stats` needs an API key with `dashboard: true`, like the other dashboard routes.
 
 ### Security Recommendations
 
-- Always set an explicit `webhookToken`
-- Use HTTPS: `plugger init` enables it with a self-signed certificate; set `plugger.tls.certFile` and `plugger.tls.keyFile` for your own certificate ([Dashboard TLS](installation.md#dashboard-tls)), or put a reverse proxy like nginx/caddy in front of plugger
+- Always set an explicit `webhookToken` in production
+- Use HTTPS: `plugger init` enables it with a self-signed certificate; set `plugger.tls.certFile` and `plugger.tls.keyFile` for your own certificate ([Dashboard TLS](installation.md#dashboard-tls)), or put a reverse proxy like nginx/caddy in front of plugger. With TLS on, `/api/events/trigger` is still answered over plain HTTP on the same port (plugin containers rely on that), so a sender outside the host should be given the `https://` address
 - Restrict network access to the webhook endpoint: plugger listens on `localhost:8800` unless you pass `--addr`
 
 ## Connecting pce-events
@@ -127,7 +120,7 @@ curl -k -X POST "https://localhost:8800/api/events/trigger?token=YOUR_TOKEN" \
 
 ### Configuration
 
-Plugger runs on the host, not in a container, so there is no container host name for it. The name plugger itself gives containers for reaching it is `host.docker.internal` (as in `PLUGGER_URL`). The scheme follows the dashboard: `https://` when `plugger.tls.enabled` is true, `http://` otherwise. The self-signed certificate from `plugger init` is issued for `localhost`, `127.0.0.1` and `::1`, not for `host.docker.internal`.
+Plugger runs on the host, not in a container, so there is no container host name for it. The name plugger itself gives containers for reaching it is `host.docker.internal` (as in `PLUGGER_URL`). `/api/events/trigger` is answered over plain HTTP on the dashboard port also when the dashboard serves HTTPS, so the `http://` address below works with TLS on or off.
 
 In the pce-events `config.yaml`, add a webhook watcher:
 
@@ -137,7 +130,7 @@ watchers:
   ".*":
     - plugin: PCEWebhook
       extra_data:
-        url: https://host.docker.internal:8800/api/events/trigger
+        url: http://host.docker.internal:8800/api/events/trigger
         bearer_token: YOUR_PLUGGER_TOKEN
 
 # Or specific event types
@@ -145,13 +138,13 @@ watchers:
   "workload\\.create|workload\\.update":
     - plugin: PCEWebhook
       extra_data:
-        url: https://host.docker.internal:8800/api/events/trigger
+        url: http://host.docker.internal:8800/api/events/trigger
         bearer_token: YOUR_PLUGGER_TOKEN
 
   "sec_policy\\.provision":
     - plugin: PCEWebhook
       extra_data:
-        url: https://host.docker.internal:8800/api/events/trigger
+        url: http://host.docker.internal:8800/api/events/trigger
         bearer_token: YOUR_PLUGGER_TOKEN
 ```
 
@@ -168,7 +161,7 @@ traffic_watchers:
     policy_decision: blocked
     plugin: PCEWebhook
     extra_data:
-      url: https://host.docker.internal:8800/api/events/trigger
+      url: http://host.docker.internal:8800/api/events/trigger
       bearer_token: YOUR_TOKEN
 ```
 

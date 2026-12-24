@@ -108,7 +108,7 @@ healthcheck:
 
 ### Daemon Plugin (24/7)
 
-Runs continuously. Under `plugger run`, a container that exits is restarted with backoff (1s, 2s, 4s, 8s, 16s). The failure counter returns to zero 30 seconds after each successful restart, so a plugin that starts and then crashes keeps being retried. Plugger gives up (the plugin is marked errored and waits for a manual start) only when the container cannot be started more than 5 times in a row.
+Runs continuously. Under `plugger run`, a container that exits is restarted with backoff (1s, 2s, 4s, 8s, 16s). A restart counts as failed when the container ends within 30 seconds of its start; after 5 failed restarts in a row the plugin is marked errored and waits for a manual start. A container that ran for 30 seconds or more starts a new count.
 
 **Use for:** monitoring, web UIs, continuous polling, long-running services
 
@@ -232,9 +232,8 @@ dashboard, and report before anything is written.
 configurable; don't over-map in v1 (`nozomi-sync` shows a configurable `LABEL_MAP`).
 
 **Reporting:** publish results with `app.report(title, body, severity, tags, data)`; plugger routes
-them to Slack/email/webhook centrally. With TLS enabled, report publishing from plugins and
-`plugger output test` do not work, because both use plain HTTP. Set `plugger.tls.enabled: false` if
-you use the reporting framework.
+them to Slack/email/webhook centrally. Publishing is plain HTTP to `PLUGGER_URL`; it works with
+dashboard TLS and with dashboard authentication on (the report is signed with `PLUGGER_WEBHOOK_TOKEN`).
 
 ## Environment Variables
 
@@ -252,7 +251,7 @@ Every plugin container receives these:
 | `PLUGGER_WEBHOOK_TOKEN` | Only when `plugger.webhookToken` is set in `config.yaml` |
 | `PYTHONUNBUFFERED` | `1`, so Python log output is not buffered |
 
-`PCE_TLS_SKIP_VERIFY` is not injected: a plugin gets it only if its own `plugin.yaml` env or `metadata.yaml` config declares it with a default (`"true"` skips PCE certificate verification, `"false"` enforces it). Plugins must read it — never hardcode `verify=False` (issue #58). `plugger_sdk` reads it; the `plugger create -t python` template hardcodes `verify=False`.
+`PCE_TLS_SKIP_VERIFY` is not injected: a plugin gets it only if its own `plugin.yaml` env or `metadata.yaml` config declares it with a default (`"true"` skips PCE certificate verification, `"false"` enforces it). Plugins must read it — never hardcode `verify=False` (issue #58). `plugger_sdk` reads it; the Python and JavaScript templates declare it in `plugin.yaml` (default `"true"`) and read it.
 
 Plus any variables from `plugin.yaml` env section and `metadata.yaml` config section. User overrides (set via `--env` at install, `plugger config`, or the dashboard config UI) take highest priority. Event-mode containers get only the `plugin.yaml` env defaults and the overrides: `metadata.yaml` config defaults, ports and volumes are not applied to them.
 
@@ -260,7 +259,7 @@ For event plugins: `PLUGGER_EVENT_PAYLOAD` contains the triggering event as JSON
 
 ## Templates
 
-The shell, Python and JavaScript templates pick daemon, cron or event behaviour from a `PLUGIN_MODE` env var (default `daemon`). Plugger does not set it: when you change `schedule.mode`, add `PLUGIN_MODE` with `default: "cron"` (or `"event"`) to `env` in `plugin.yaml`.
+The shell, Python and JavaScript templates pick daemon, cron or event behaviour from the `PLUGIN_MODE` env var, which their `plugin.yaml` declares with default `"daemon"`. Plugger does not set it from `schedule.mode`: when you change `schedule.mode`, change the `PLUGIN_MODE` default in `plugin.yaml` to the same value.
 
 ### Go Template
 
