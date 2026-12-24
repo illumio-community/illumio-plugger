@@ -27,9 +27,10 @@ apiVersion: plugger/v1
 name: my-plugin              # unique name, kebab-case
 version: 0.1.0
 image: plugger-my-plugin:latest   # local or GHCR image name
+access: readonly             # readonly (default) | readwrite: set readwrite if the plugin writes to the PCE
 
 schedule:
-  mode: daemon               # daemon | cron
+  mode: daemon               # daemon | cron | event (event also needs events.types)
   # cron: "0 */6 * * *"     # cron expression (only for mode: cron)
 
 env:
@@ -49,15 +50,15 @@ health:
 
 resources:
   memoryLimit: 256m            # container memory limit
-  cpuLimit: "0.5"              # CPU shares
+  cpuLimit: "0.5"              # number of CPUs (like docker --cpus)
 ```
 
 **Key rules:**
 - `name` must match the directory name
 - `env` entries are merged with PCE credentials at container start
-- `secret: true` env vars are never logged or exposed in the dashboard
-- `health` is optional — without it, no auto-restart on crash
-- `mode: daemon` runs continuously; `mode: cron` runs once per schedule
+- `secret: true` env vars are masked (`***` in `plugger status` and `plugger config`, a password field in the dashboard); the value is still in the dashboard page source and in `GET /api/plugins/{name}`
+- `health` is optional. Under `plugger run` a daemon container that exits is restarted either way (backoff 1s, 2s, 4s, 8s, 16s). `health` adds a restart when the endpoint fails `retries` checks in a row (a hung process). `health.port` must also be listed under `ports` in `metadata.yaml`, otherwise the check is skipped
+- `mode: daemon` runs continuously; `mode: cron` runs once per schedule; `mode: event` runs once per matching event
 
 ### .plugger/metadata.yaml — Runtime Metadata
 
@@ -72,7 +73,7 @@ ports:
     name: dashboard            # human-readable name
     description: My plugin dashboard
     type: ui                   # ui = proxied through plugger dashboard
-    path: /                    # base path inside the container
+    path: /                    # shown in status output only; the proxy maps /plugins/{name}/ui/ to the container root
   - port: 2055
     protocol: udp
     name: netflow
@@ -94,7 +95,7 @@ config:
 volumes:
   - path: /data
     description: Persistent state directory
-    required: false            # true = plugger warns if missing
+    required: false            # shown as "(required)" in install/status output; every declared volume is created and mounted
 
 info:
   title: My Plugin
@@ -106,12 +107,12 @@ info:
 ```
 
 **Key rules:**
-- `type: ui` ports get proxied through the plugger dashboard
+- The first `type: ui` (or `api`) port is proxied through the plugger dashboard at `/plugins/{name}/ui/`
 - Collector port publishing: by default a port gets an ephemeral host port (fine for UI/API ports — they're reached through the dashboard proxy), so a **collector** that external systems target on a well-known port (NetFlow 2055, IPFIX 4739, sFlow 6343, syslog 514, etc.) would be unreachable. Two opt-in fields fix that:
   - `portEnv: NETFLOW_PORT` — the port is operator-configurable via that env var (defaulting to `port`); plugger maps it **host == container** and tracks overrides. Preferred for collectors.
   - `hostPort: 2055` — pins a fixed host port when the container port differs. `portEnv` takes precedence if both are set.
 - `config` entries appear in the dashboard settings UI with descriptions
-- `volumes` are auto-created under `{dataDir}/volumes/{plugin-name}/`
+- `volumes` are auto-created at `{dataDir}/volumes/{plugin-name}/{last path element}` (e.g. `/data` → `.../volumes/my-plugin/data`)
 - `info.title` is the display name in the dashboard
 
 ### Dockerfile Requirements
@@ -135,7 +136,9 @@ EXPOSE 8080
 CMD ["python3", "main.py"]
 ```
 
-Without these COPY lines, `plugger install` fails with "image does not contain a plugger manifest".
+Without the `plugin.yaml` COPY, `plugger install <name>` and `plugger install <image>` fail ("image ... does not contain a plugger manifest"). Without the `metadata.yaml` COPY the install succeeds, but the plugin gets no ports, volumes or settings UI.
+
+Note: the `plugger create` templates copy only `metadata.yaml` and their `metadata.yaml` has no `info.version`. Add the `plugin.yaml` COPY line and `info.version` before committing a scaffolded plugin (the validators require both).
 
 ### PCE Connection
 
@@ -216,6 +219,8 @@ Plugger serves brand assets from `~/.plugger/brand/` at `/brand/*`. Plugins opt 
 
 The `onerror="this.remove()"` makes it a no-op when no brand directory exists (404 → stylesheet removed). Plugins that don't reference `/brand/*` are unaffected.
 
+Known limitation: for a plugin UI opened through the dashboard, the proxy rewrites absolute `href`/`src` paths, so `/brand/style.css` becomes `/plugins/{name}/ui/brand/style.css` and is not loaded. `config.json` and the logo are served but not used by plugger itself.
+
 ### Dashboard UI Pattern
 
 Plugins with `type: ui` ports use this standard stack:
@@ -284,7 +289,7 @@ Every plugin has a maturity rating in the registry:
 After adding or modifying a plugin:
 
 1. **registry.json** — add/update entry in `docs/portal/registry.json` with all fields:
-   - `name`, `version`, `image`, `description`, `mode`, `has_ui`, `language`, `tags`, `author`, `homepage`, `maturity`
+   - `name`, `version`, `image`, `description`, `mode`, `has_ui`, `language`, `tags`, `author`, `homepage`, `maturity`, `access`
    - Internal plugins: image = `ghcr.io/illumio-community/plugger-{name}:{version}` — CI pushes to the repo owner's namespace (`illumio-community`), and the image tag **must equal** the `version` field (validated by `validate-registry.py`). When you bump `version`, bump the image tag too. Never use `ghcr.io/alexgoller/` for internal plugins (the pre-cutover namespace).
    - New GHCR packages in the org are **private by default** — after CI publishes a brand-new plugin image, an org owner must set the package to public (package settings UI; there is no API) or `plugger install` fails for everyone.
    - External plugins (policy-gitops, policy-workflow): image = `ghcr.io/alexgoller/illumio-{name}:latest` (built from their own repos)
@@ -329,7 +334,7 @@ After adding or modifying a plugin:
 
 ### Reporting / Output Framework
 
-Plugins publish reports via a simple HTTP POST. Plugger routes them to configured output channels (Slack, email, webhook) based on filters. Plugins don't know where reports go — routing is configured centrally.
+Plugins publish reports via a simple HTTP POST. Plugger routes them to configured output channels (Slack, Teams, email, webhook, Splunk) based on filters. Plugins don't know where reports go — routing is configured centrally.
 
 **Plugin-side** (any language, one POST):
 ```python
@@ -337,7 +342,7 @@ import os, requests
 
 requests.post(
     os.environ["PLUGGER_URL"] + "/api/reports/publish",
-    headers={"Authorization": f"Bearer {os.environ['PLUGGER_WEBHOOK_TOKEN']}"},
+    headers={"Authorization": f"Bearer {os.environ.get('PLUGGER_WEBHOOK_TOKEN', '')}"},
     json={
         "plugin": os.environ["PLUGGER_PLUGIN_NAME"],
         "title": "42 new IPs discovered",
@@ -349,14 +354,16 @@ requests.post(
 )
 ```
 
-Every container gets `PLUGGER_PLUGIN_NAME`, `PLUGGER_URL`, and `PLUGGER_WEBHOOK_TOKEN` injected automatically.
+Every container gets `PLUGGER_PLUGIN_NAME` and `PLUGGER_URL` (always `http://host.docker.internal:8800`). `PLUGGER_WEBHOOK_TOKEN` is injected only when `plugger.webhookToken` is set in `config.yaml`.
+
+Limits of publishing today: it is plain HTTP to port 8800, so it does not work when the dashboard serves HTTPS (`plugger.tls.enabled: true`, which `plugger init` writes); with `plugger.auth.enabled: true` the request is answered 401, because the webhook token is not an API key; with no output configured the endpoint answers 503.
 
 **Config** (in `~/.plugger/config.yaml`):
 ```yaml
 plugger:
   outputs:
     - name: slack-alerts
-      type: slack                    # slack | email | webhook
+      type: slack                    # slack | teams | email | webhook | splunk
       webhook: https://hooks.slack.com/services/...
       dryRun: false                  # true = log only, don't send
       filter:
@@ -403,7 +410,7 @@ plugger:
 
 **Framework features**:
 - Filter matching: severity AND plugins AND tags (all AND, empty = match all)
-- Retry: 3 attempts with exponential backoff (2s, 4s, 8s)
+- Retry: 3 attempts, waiting 2s then 4s, for immediate deliveries. Digests and test messages are sent once
 - Aggregate: buffer reports, flush on cron schedule via SendBatch
 - DryRun: logs what would send without sending
 - Test messages: `POST /api/reports/test/{output-name}` sends a test to verify connectivity

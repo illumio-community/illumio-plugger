@@ -27,16 +27,20 @@ Meraki is accessed **read-only**. The plugin is also **dry-run by default** on t
 ## Enable it
 
 ```bash
-plugger install meraki-sync
+plugger install meraki-sync --env MERAKI_API_KEY="$(cat meraki-api-key.txt)"
 plugger run    # meraki-sync is a daemon
 ```
 
-Set the Meraki Dashboard API key as a secret environment variable (it is marked `secret`, so it is masked in the dashboard and never logged):
+`MERAKI_API_KEY` is required: without it `plugger install meraki-sync` stops with an error. If `plugger run` is already running, restart it after the install (for the packaged service: `sudo systemctl restart plugger`); a plugin installed while it runs is not started or supervised until then.
+
+The Meraki Dashboard API key is a secret environment variable (it is marked `secret`, so it is masked in the dashboard and never logged):
 
 | Env var | Notes |
 |---------|-------|
 | `MERAKI_API_KEY` | Required. Meraki Dashboard API key (org-scoped) |
 | `MERAKI_ORG_ID` | Optional. Auto-detected if the key sees exactly one org |
+
+To change a setting later, use `plugger config meraki-sync NAME=VALUE --restart` or the plugin's settings in the dashboard.
 
 PCE credentials are injected by plugger. The plugin runs as a daemon with a small dashboard and a **Sync now** button, and re-syncs every `POLL_INTERVAL` seconds (6 hours by default, because Meraki inventory moves slowly).
 
@@ -49,7 +53,7 @@ PCE credentials are injected by plugger. The plugin runs as a daemon with a smal
 3. Check the **sync plan**: how many workloads would be created, updated, or skipped.
 4. Use **Sync now** after changing any setting to see a fresh plan immediately.
 
-When the plan looks right, set `DRY_RUN=false` and let the next cycle (or **Sync now**) apply it. Labeling is intentionally simple in this phase (`loc` + `role`), so it is worth refining your scheme once the inventory looks right.
+When the plan looks right, set `DRY_RUN=false` (`plugger config meraki-sync DRY_RUN=false --restart`) and let the next cycle (or **Sync now**) apply it. Labeling is intentionally simple in this phase (`loc` + `role`), so it is worth refining your scheme once the inventory looks right.
 
 ## Configuration
 
@@ -87,6 +91,10 @@ plugger:
       filter:
         plugins: [meraki-sync]
 ```
+
+Outputs are loaded once, when `plugger run` starts: restart `plugger run` after adding one (`plugger reload` does not reload outputs).
+
+With TLS enabled, report publishing from plugins and `plugger output test` do not work, because both use plain HTTP. Set `plugger.tls.enabled: false` if you use the reporting framework ([Dashboard TLS](installation.md#dashboard-tls)). With `plugger.auth.enabled: true`, reports from plugins are answered 401. The sync itself does not depend on either.
 
 Verify delivery with `plugger output test meraki-slack`. A `splunk` output works the same way (see the Splunk section of that guide).
 

@@ -2,7 +2,7 @@
 
 > Based on [illumio-to-fortigate-sync](https://github.com/ruckle-o/illumio-to-fortigate-sync) by ruckle-o. Extended with daemon mode, dashboard, multi-group support, and REST API address object sync.
 
-Sync Illumio PCE workloads to FortiGate firewalls via two methods:
+Sync online Illumio PCE workloads to FortiGate firewalls via two methods:
 
 1. **RSSO** (RADIUS SSO) — inject workload IPs into FortiGate's auth table as dynamic group members. Policies reference the RSSO group — workloads come and go without touching firewall rules.
 2. **REST API** — create persistent FortiGate address objects and address groups from Illumio workloads. Survives reboots, visible in FortiGate GUI.
@@ -12,8 +12,10 @@ Use RSSO for dynamic environments, REST API for static policy, or both.
 ## Install
 
 ```bash
-plugger install fortigate-sync
+plugger install fortigate-sync --env FG_HOST=fortigate.example.com --env FG_RSSO_SECRET=your-shared-secret
 ```
+
+`FG_HOST` and `FG_RSSO_SECRET` are required at install time.
 
 ## Configuration
 
@@ -29,6 +31,7 @@ plugger install fortigate-sync
 | `DEFAULT_RSSO_GROUP` | `ILLUMIO_WORKLOADS` | Default RSSO group name |
 | `LABEL_GROUPS` | _(empty)_ | JSON: label filter → group mapping |
 | `ADDRESS_PREFIX` | `illumio-` | Prefix for REST API address objects |
+| `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS certificate verification for the PCE |
 
 ## Label-to-Group Mapping
 
@@ -49,12 +52,12 @@ Workloads not matching any filter go to `DEFAULT_RSSO_GROUP`.
 ### RSSO (`rsso`)
 - Sends RADIUS Accounting-Request packets to FortiGate
 - IPs appear in `diagnose firewall auth list` under the RSSO group
-- Sessions expire (default 480 min) — plugin re-sends Start packets each cycle
+- Sessions expire on the FortiGate (default 480 min). The plugin sends Start only for new IPs and IPs whose group changed; it does not refresh existing sessions
 - No FortiGate config changes needed after initial RSSO connector setup
 
 ### Address Objects (`objects`)
 - Creates FortiGate address objects via REST API (`/api/v2/cmdb/firewall/address`)
-- Creates address groups per label group mapping
+- Creates one address group per group name, named `<ADDRESS_PREFIX>grp-<group>`
 - Persistent — survives reboots, visible in FortiGate GUI
 - Requires FortiGate REST API token with write permissions
 
@@ -84,8 +87,7 @@ Workloads not matching any filter go to `DEFAULT_RSSO_GROUP`.
 - REST API address objects and groups (persistent)
 - Dashboard with sync status, workload table, group detail
 - State tracking with diff-based sync (only send changes)
-- Auto-cleanup: removed workloads get RSSO Stop + address object deletion
-- Dry-run support via API
+- Auto-cleanup: workloads that are removed or go offline get RSSO Stop + address object deletion
 
 ## Credits
 

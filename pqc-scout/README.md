@@ -15,7 +15,7 @@ The plugin labels; people write the rules. It never changes policy and never tou
 
 ## Before you probe
 
-**Active probing sends connections to the workloads in scope. Get the approval of whoever owns that network first.** Each probe is a normal TLS, SSH or IKE handshake that is dropped once the server has answered, but it shows up in logs, in the PCE's traffic data (as flows from the Plugger host) and possibly in an IDS.
+**Active probing sends connections to the workloads in scope. Get the approval of whoever owns that network first.** Each probed port receives one or more normal TLS, SSH or IKE handshakes, each dropped once the server has answered; with a `POLICY` other than `none` the prober tests the post-quantum groups one by one. The handshakes show up in logs, in the PCE's traffic data (as flows from the Plugger host) and possibly in an IDS.
 
 Probing is off until you set `SCOPE_LABELS`. With the default configuration the plugin probes nothing and writes nothing.
 
@@ -37,7 +37,7 @@ plugger upgrade pqc-scout
 The Plugins page of the Plugger dashboard offers the same as an update button.
 
 - Your settings are kept, and so is everything under `/data`: findings, the write log and the run logs.
-- A setting you saved keeps its value, even when a new version changes the default. Saving on the plugin page of the dashboard stores every field, so from then on all values are your own. `plugger config pqc-scout` shows for each setting whether it is `set` or still `default`, and this puts one back on the current default:
+- A setting you saved keeps its value, even when a new version changes the default. Saving on the plugin page of the dashboard stores every field that has a value, so from then on those values are your own. `plugger config pqc-scout` shows for each setting whether it is `set` or still `default`, and this puts one back on the current default:
 
   ```bash
   plugger config pqc-scout --unset MAX_LABEL_CHANGES --restart
@@ -77,7 +77,7 @@ Rules:
 - The label is based on key exchange only, which is what matters for harvest now, decrypt later. The authentication key status is shown in the dashboard.
 - The status belongs to the listener. What clients offered in an uploaded capture is shown in the dashboard and never becomes a label.
 - `unknown` never replaces a known value. A workload with no finding keeps whatever label it has.
-- A first label is written at once. A **change** of an existing value is written only after `STABLE_RUNS` consecutive runs that saw the workload agree on the new value. Every label change makes the PCE recompute policy, so labels must not flap.
+- A first label is written at once, and so is a known value that replaces `unknown`. A **change** from one known value to another is written only after `STABLE_RUNS` consecutive runs that saw the workload agree on the new value. Every label change makes the PCE recompute policy, so labels must not flap.
 - A finding stays valid for `FINDING_TTL_DAYS` unless a later probe finds the port closed.
 
 ### What falls under each value
@@ -128,7 +128,7 @@ PCE credentials come from Plugger and are not listed here.
 | `PROBE_RATE` | `10` | Maximum probe targets per second |
 | `PROBE_TIMEOUT` | `5` | Connection timeout per probe, seconds |
 | `PROBE_WITHOUT_PORT_DATA` | `false` | Also probe the allowlist on workloads that report no listening ports (unmanaged workloads report none) |
-| `STABLE_RUNS` | `2` | Consecutive agreeing runs before an existing label value changes |
+| `STABLE_RUNS` | `2` | Consecutive agreeing runs before one known label value replaces another |
 | `MAX_LABEL_CHANGES` | `5000` | A run that would change more workloads than this writes no label at all. See [The change cap](#the-change-cap) |
 | `POLICY` | `general` | quantum-sniffer policy: `general`, `cnsa2`, or `none` |
 | `POLL_INTERVAL` | `604800` | Seconds between runs (one week) |
@@ -143,7 +143,7 @@ A restart alone does not start a probe run. A run starts when one is due by `POL
 
 1. Load workloads and labels from the PCE and select those matching `SCOPE_LABELS`.
 2. Build the probe list: one `address:port [hostname]` line per listening port in the allowlist. IKE ports (500, 4500) count as UDP listeners, everything else as TCP. A workload is probed on its first usable address; two workloads sharing that address are both skipped.
-3. Run quantum-sniffer in probe mode, at most `PROBE_RATE` targets per second. A probe the server rejected because of the server name is repeated once without one.
+3. Run quantum-sniffer in probe mode, at most `PROBE_RATE` targets per second. A target that was probed with a server name and came back with an error is probed once more without one.
 4. Read the uploaded files. pcap files go through quantum-sniffer replay first.
 5. Normalize every finding to one record shape and match uploaded findings to workloads by IP address, then by exact hostname. A finding that matches no workload, or more than one, is listed as unmatched and never labelled.
 6. Aggregate to one status per workload and compare with the label it carries.

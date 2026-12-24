@@ -33,12 +33,15 @@ the OT estate using Dragos's device-type / zone / Purdue intelligence.
 | `DRAGOS_HOST` | _(required)_ | SiteStore base URL, e.g. `https://dragos.example.com` |
 | `DRAGOS_API_VERSION` | `v2` | API version segment (`v2`/`v3`/`v4`) |
 | `DRAGOS_API_ID` / `DRAGOS_API_SECRET` | _(required)_ | API key (Admin → Users → Add New API Key; `asset:read`) |
+| `DRAGOS_TLS_SKIP_VERIFY` | `true` | Skip TLS verification for the Dragos SiteStore |
 | `SYNC_INTERVAL` | `3600` | Seconds between syncs |
 | `CREATE_LABELS` | `true` | Create missing label values + custom dimensions |
 | `LABEL_MAP` | _(none)_ | JSON overriding the field→label map |
+| `PAGE_SIZE` | `500` | Assets per page when fetching from Dragos |
 | `DRY_RUN` | `false` | Compute the sync without writing to Illumio |
-| `STALE_ACTION` | `report` | What to do when an asset leaves the leading system: `report` (flag only), `label` (mark `lifecycle=stale`), or `delete` (remove the unmanaged workload) |
+| `STALE_ACTION` | `report` | What to do when an asset leaves the leading system: `report` (flag only), `label` (mark `lifecycle=stale`; needs `CREATE_LABELS=true` unless the `lifecycle` dimension and the `lifecycle=stale` label already exist), or `delete` (remove the unmanaged workload) |
 | `DEBUG` | `false` | Dump a raw asset + computed mapping to tune the field map |
+| `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS verification for the PCE |
 
 Illumio PCE credentials are injected by plugger.
 
@@ -54,7 +57,7 @@ set `LABEL_MAP` to the right keys, e.g.:
  "vendor": ["vendor"], "criticality": ["criticality"]}
 ```
 
-## Notes (v0.1.0, preview)
+## Notes (preview)
 
 - Untested against a live Dragos SiteStore; the field map is intentionally
   defensive and overridable.

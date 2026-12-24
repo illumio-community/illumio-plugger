@@ -1,6 +1,6 @@
 # API Authentication & Authorization
 
-**Status:** Proposed
+**Status:** Phase 1 shipped (API keys, dashboard login, `plugger auth create-key | list-keys | revoke-key | test-key`); Phase 2 (JWT tokens, `plugger auth create-token`) is still proposed. The shipped config lives under `plugger.auth` with the keys `masterKey` and `dashboard.sessionTTL`, not the top-level `auth:` block with `master_key` / `session_ttl` shown below.
 **Priority:** Critical — security audit flagged no auth on dashboard (H1)
 **Complexity:** Medium
 **Dependencies:** Changes to plugger Go core (reverse proxy + config)

@@ -20,7 +20,10 @@ Every check is independently toggleable, and all thresholds are configurable.
 
 - **critical** — expires within `CRITICAL_DAYS` (default 7), or already expired
 - **warning** — expires within `WARN_DAYS` (default 30)
-- Anything further out is logged but not reported.
+- Pairing-key uses: **warning** at `PAIRING_USES_WARN` or fewer uses left,
+  **critical** when none are left.
+- Anything further out is neither logged nor reported. The exception is the
+  TLS certificate: its expiry date is logged on every run.
 
 Routing (which channel each severity goes to) is configured centrally in
 `~/.plugger/config.yaml` — the plugin just publishes.

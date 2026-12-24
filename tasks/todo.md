@@ -220,3 +220,45 @@ A tester could not tell from the log what a run did (it logged only start-up and
 - [x] Run log announces the per-workload port reads before they start (a minute of silence on 182 workloads otherwise)
 - [x] 69 tests pass in the image; portal docs and changelog line follow
 - Version claims about third-party software (OpenSSL 3.5, OpenSSH 9.0 / 10.0) are from memory, not checked against release notes.
+
+## Full docs run (2026-12-24)
+Goal: every doc says what the code does at v0.15.14. Audit first (read-only), then fix, then validate.
+- [ ] Mechanical checks: versions (plugin.yaml / metadata / registry / Dockerfile), settings named in each plugin README
+      vs declared settings and defaults, portal cards / docs / order / counts vs registry, root README table vs registry
+- [ ] CLI docs vs `internal/cli` (cli-reference, README, getting-started, installation)
+- [ ] Operations / config / events / build-pipeline vs `internal/config`, reports, dashboard, workflows
+- [ ] Plugin development docs and CLAUDE.md guide vs manifest structs and `plugger create` templates
+- [ ] 34 plugin READMEs vs their code (three batches)
+- [ ] Portal: handbook section, PLUGIN_DOCS parity with the READMEs, how-tos, features, marketing
+- [ ] Fix confirmed findings, run validators and the portal JS check, commit, push
+
+## Fix the code bugs the docs run found (2026-12-24)
+Order: commit the docs run first (it describes v0.15.14 as released), then fix, and take each "known limit"
+sentence out of the docs with the fix that removes it.
+
+### Core (Go), release as v0.15.15
+- [ ] Supervisor: reset the failure counter only if the restarted container is still running after 30s
+      (today a crash loop is retried for ever and never reaches errored)
+- [ ] `plugger run` refuses to start when another `plugger run` owns the PID file (a second one overwrote it and
+      marked every plugin stopped)
+- [ ] Reconcile at start: a running container with a non-running stored state gets its state written
+- [ ] Dashboard TLS: plain HTTP on the same port stays available for plugins (`/api/reports/publish`,
+      `/api/events/trigger`, `/healthz`), everything else is redirected to HTTPS; `plugger output test` follows
+      the TLS setting and sends the master key; `plugger init` prints the right address
+- [ ] Auth: report publish and event trigger accept the webhook token; changes on dashboard-wide routes need a
+      key with `access: write`
+- [ ] Webhook token: one effective token (configured, or generated once and kept in the data directory), passed
+      to containers by daemon and CLI alike
+- [ ] Config: `PLUGGER_*` environment overrides work (key replacer); `~` in `dataDir` is expanded
+- [ ] Outputs: `plugger reload` rebuilds the report router
+- [ ] Secrets: masked in `GET /api/plugins*`; not rendered into the settings page
+- [ ] Proxy: `/brand/*` paths are not rewritten
+- [ ] `plugger create` templates: copy `plugin.yaml`, `info.version`, `/data` created before `USER`, Python
+      template reads `PCE_TLS_SKIP_VERIFY`, mode from the manifest
+- [ ] Plugin Dockerfiles: drop the `ARG VERSION` + `sed` that stamps `0.1.0` into the image metadata
+
+### Plugins (three batches, by the agents that audited them)
+- [ ] Fix what is unambiguous from the code, with a test where the logic can be tested; no new features
+- [ ] Settings that are declared and never read: implement if trivial, otherwise remove the declaration
+- [ ] Patch version bump per changed plugin; registry, portal docs and changelog follow
+- Left alone: anything that needs a live vendor system to judge (ZPA group type, bulk_create verb)

@@ -2,13 +2,13 @@
 
 PQC Scout is a new Plugger plugin. It works out the post-quantum crypto status of each workload and writes it to the PCE as a label in a custom dimension, `pqc`, so the status can be used in traffic queries, map grouping and policy scopes. The [README](README.md) describes it in full.
 
-It is published as a **preview**. It passes 58 tests against a simulated PCE and real quantum-sniffer output, but it has not yet run against a live PCE with real listeners. A lab PCE with simulated workloads cannot answer a probe, so this needs people with a real environment.
+It is published as a **preview**. It passes 69 tests against a simulated PCE and real quantum-sniffer output, but it has not yet run against a live PCE with real listeners. A lab PCE with simulated workloads cannot answer a probe, so this needs people with a real environment.
 
 ## What you need
 
 - A PCE that supports custom label dimensions, with workloads that really serve TLS, SSH or IKE.
 - Plugger on a host that can reach those ports. Probes leave from the Plugger host; in an enforced network it needs a rule to the probed ports.
-- Approval to probe the workloads you pick. Each probe is a normal handshake that is dropped once the server has answered. It shows up as a flow from the Plugger host.
+- Approval to probe the workloads you pick. Each probed port receives one or more normal TLS, SSH or IKE handshakes, each dropped once the server has answered; with a `POLICY` other than `none` the prober tests the post-quantum groups one by one. They show up as flows from the Plugger host.
 
 No Vulnerability Maps license is needed.
 

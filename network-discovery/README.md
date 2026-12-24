@@ -1,7 +1,7 @@
 # network-discovery
 
 [![Plugin](https://img.shields.io/badge/plugger-network--discovery-blue)](https://illumio-community.github.io/illumio-plugger/)
-[![Version](https://img.shields.io/badge/version-0.2.0-green)]()
+[![Version](https://img.shields.io/badge/version-0.2.2-green)]()
 [![Mode](https://img.shields.io/badge/mode-daemon-orange)]()
 
 Scan PCE traffic flows for bare IP addresses that have no workload record, resolve their hostnames via DNS, and optionally create unmanaged workloads in the PCE.
@@ -42,13 +42,13 @@ Traffic Flows      Filter & Classify      DNS Resolve       Create Workloads
 
 | Mode | Behavior |
 |---|---|
-| `dry-run` (default) | Discover and resolve IPs. Show what would be created. No PCE writes. |
+| `dry-run` (default) | Discover and resolve IPs. Show what would be created. The scan writes nothing to the PCE; the dashboard Create buttons and `POST /api/create` still create workloads on demand. |
 | `auto-create` | Discover, resolve, and create unmanaged workloads on the PCE automatically. |
 
 Start in `dry-run` to review the discovery results, then switch to `auto-create` when satisfied:
 
 ```bash
-plugger env set network-discovery MODE=auto-create
+plugger config network-discovery MODE=auto-create --restart
 ```
 
 ## Configuration
@@ -56,14 +56,14 @@ plugger env set network-discovery MODE=auto-create
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `MODE` | No | `dry-run` | Operating mode: `dry-run` or `auto-create`. |
-| `POLL_INTERVAL` | No | `3600` | Seconds between scan cycles (minimum 300). |
+| `POLL_INTERVAL` | No | `3600` | Seconds between scan cycles. |
 | `LOOKBACK_HOURS` | No | `24` | Hours of traffic history to analyze per scan. |
 | `MAX_RESULTS` | No | `10000` | Maximum traffic flows per query. |
 | `INTERNAL_SUBNETS` | No | `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16` | Comma-separated CIDR subnets to consider internal. External IPs are ignored. |
 | `DNS_SERVER` | No | _(empty)_ | Custom DNS server IP for reverse lookups. Falls back after system DNS. |
 | `DNS_TIMEOUT` | No | `5` | Timeout in seconds for DNS queries. |
 | `HOSTNAME_LABEL_RULES` | No | _(empty)_ | JSON array of hostname-to-label mapping rules (see below). |
-| `STATE_FILE` | No | `/data/state.json` | Path for persistent state (created IPs, DNS cache, scan history). |
+| `STATE_FILE` | No | `/data/state.json` | Path for persistent state (created IPs, DNS cache, scan history). Not in the settings form; set with `plugger config network-discovery STATE_FILE=<path>`. |
 | `PCE_TLS_SKIP_VERIFY` | No | `true` | Skip TLS certificate verification for the PCE. |
 
 PCE connection variables (`PCE_HOST`, `PCE_PORT`, `PCE_ORG_ID`, `PCE_API_KEY`, `PCE_API_SECRET`) are injected automatically by Plugger.
@@ -93,7 +93,7 @@ Default subnets cover RFC 1918 private address space:
 Add your organization's specific ranges if they differ:
 
 ```bash
-plugger env set network-discovery INTERNAL_SUBNETS="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10"
+plugger config network-discovery INTERNAL_SUBNETS="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10" --restart
 ```
 
 ## Hostname Label Inference
@@ -167,7 +167,7 @@ When a scan finds resolved IPs or creates workloads, a report is published to th
 Discovery: 12 IPs resolved
 Scan #3 completed in 8.2s
 - Bare IPs found: 45 (38 internal, 7 external)
-- DNS resolved: 12 / 38
+- DNS resolved: 12 / 23
 - Already known: 15
 - Would create: 12 workloads (dry-run)
 ```

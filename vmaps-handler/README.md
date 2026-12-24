@@ -1,7 +1,7 @@
 # vmaps-handler
 
 [![Plugin](https://img.shields.io/badge/plugger-vmaps--handler-blue)](https://illumio-community.github.io/illumio-plugger/)
-[![Version](https://img.shields.io/badge/version-0.1.0-green)]()
+[![Version](https://img.shields.io/badge/version-0.3.2-green)]()
 [![Mode](https://img.shields.io/badge/mode-daemon-orange)]()
 
 Import vulnerability scan data into Illumio PCE vulnerability maps (vmaps). Supports Nessus, Qualys, and Tenable file imports and live API pulls, plus Rapid7 InsightVM / Nexpose through its Qualys-compatible export.
@@ -31,8 +31,8 @@ Parse / Pull          Match to Workloads       Upload to PCE
 ```
 
 1. **Parse**: Read vulnerability data from a scan file or pull from a scanner API. Each scanner produces a list of vulnerability definitions and a list of detections (IP + vulnerability + port).
-2. **Match**: Fetch all workloads from the PCE and build an IP-to-workload mapping. Match each detection to a managed workload by IP address. Detections that cannot be matched are dropped (the workload is not in the PCE).
-3. **Upload**: POST vulnerability definitions in batches of 1,000, then PUT a vulnerability report with the matched detections. The report appears in the PCE UI under vulnerability maps.
+2. **Upload definitions**: POST the vulnerability definitions to the PCE in batches of 1,000.
+3. **Match and report**: Fetch all workloads from the PCE and build an IP-to-workload mapping. Match each detection to a workload (managed or unmanaged) by IPv4 interface address or public IP. Detections that cannot be matched are dropped (the workload is not in the PCE). Then PUT a vulnerability report with the matched detections. The report appears in the PCE UI under vulnerability maps.
 
 ## Supported Scanners
 
@@ -65,7 +65,7 @@ Connect directly to a scanner API for automated recurring imports.
 | `SCANNER_TYPE` | No | _(empty)_ | Scanner type (see tables above). If empty, waits for manual trigger or file upload. |
 | `IMPORT_FILE` | No | _(empty)_ | Path to scan file inside the container. If empty with file scanner, checks `/data/imports/`. |
 | `REPORT_NAME` | No | `plugger-vmaps` | Name for the vulnerability report in the PCE. |
-| `AUTHORITATIVE` | No | `false` | If `true`, the report is authoritative and replaces previous data for the same IPs. |
+| `AUTHORITATIVE` | No | `true` | If `true`, the report is authoritative and replaces previous data for the same IPs. |
 | `POLL_INTERVAL` | No | `3600` | Seconds between automatic import runs. |
 | `SCANNER_HOST` | No | _(empty)_ | Hostname/URL for API-based scanners. |
 | `SCANNER_USER` | No | _(empty)_ | Username for Qualys API or Tenable.sc API. |
@@ -73,6 +73,7 @@ Connect directly to a scanner API for automated recurring imports.
 | `SCANNER_ACCESS_KEY` | No | _(empty)_ | Access key for Tenable.io or Tenable.sc API. |
 | `SCANNER_SECRET_KEY` | No | _(empty)_ | Secret key for Tenable.io or Tenable.sc API. |
 | `PCE_TLS_SKIP_VERIFY` | No | `true` | Skip TLS certificate verification for the PCE. |
+| `DEBUG` | No | `false` | Start with debug mode on (it can also be toggled in the dashboard). |
 
 PCE connection variables (`PCE_HOST`, `PCE_PORT`, `PCE_ORG_ID`, `PCE_API_KEY`, `PCE_API_SECRET`) are injected automatically by Plugger.
 
@@ -86,13 +87,15 @@ Export a `.nessus` file from Nessus Pro, then either upload through the dashboar
 # Option 1: Upload via dashboard UI
 plugger install vmaps-handler
 plugger run
-# Open dashboard, select "Nessus XML", pick file, click "Upload & Import"
+# Open the plugin from the Plugger dashboard (Open UI), select "Nessus XML", pick file, click "Upload & Import"
 
 # Option 2: Mount file and run automatically
-plugger env set vmaps-handler SCANNER_TYPE=nessus-file
-plugger env set vmaps-handler IMPORT_FILE=/data/imports/scan.nessus
+plugger config vmaps-handler SCANNER_TYPE=nessus-file
+plugger config vmaps-handler IMPORT_FILE=/data/imports/scan.nessus
 plugger run
 ```
+
+If plugger is already running, add `--restart` to the last `plugger config` call instead of `plugger run`; `--restart` restarts a running plugin so the change applies at once. The same goes for the examples below.
 
 ### Rapid7 InsightVM / Nexpose (File)
 
@@ -109,48 +112,57 @@ Qualys-compatible XML and load it as Qualys.
    it into `/data/imports/` and set the scanner type:
 
 ```bash
-plugger env set vmaps-handler SCANNER_TYPE=qualys-file
-plugger env set vmaps-handler IMPORT_FILE=/data/imports/insightvm-export.xml
+plugger config vmaps-handler SCANNER_TYPE=qualys-file
+plugger config vmaps-handler IMPORT_FILE=/data/imports/insightvm-export.xml
 plugger run
 ```
 
 Notes:
 
-- The import is labelled **qualys** in the PCE (report type and `qualys-<id>`
-  vulnerability references) because the file is parsed by the Qualys importer.
+- The import is labelled **qualys** in the PCE (report type `qualys`;
+  vulnerability references are `qualys-<id>` for the scan-report layout and
+  `qid_<QID>` for the asset-data-report layout) because the file is parsed by
+  the Qualys importer.
+- In the asset-data-report layout the definitions use the `id` attribute of
+  `VULN_DETAILS` as written in the file, while detections reference
+  `qid_<QID>`. If that attribute holds the bare QID, set
+  `ILO_QUALYS_QID_PREFIX=1` so the definitions get the `qid_` prefix too and
+  the two match.
 - The Qualys parser expects Qualys severities **1–5**. Rapid7 rates 1–10; if an
-  export carries a severity outside 1–5 (or none at all) the file imports as
-  **zero detections** with a "Unknown severity level" warning in the logs. If
-  you hit that, please attach a sanitized export to an issue so the parser can
-  be taught Rapid7's scale.
+  export carries a severity outside 1–5 (or none at all), parsing stops at the
+  first such entry: detections before it are still imported, the rest are
+  lost (**zero detections** if it is the first entry), and the container log
+  shows "XML parsing encountered errors (recovered): Unknown severity level
+  found". If you hit that, please attach a sanitized export to an issue so the
+  parser can be taught Rapid7's scale.
 - Rapid7's native **XML Export 2.0** and the **Basic Vulnerability Check Results
   CSV** are not supported yet; XML Export 2.0 is the planned native format.
 
 ### Qualys API (Automated)
 
 ```bash
-plugger env set vmaps-handler SCANNER_TYPE=qualys-api
-plugger env set vmaps-handler SCANNER_HOST=qualysapi.qualys.com
-plugger env set vmaps-handler SCANNER_USER=myuser
-plugger env set vmaps-handler SCANNER_PASSWORD=mypassword
-plugger env set vmaps-handler POLL_INTERVAL=86400   # daily
+plugger config vmaps-handler SCANNER_TYPE=qualys-api
+plugger config vmaps-handler SCANNER_HOST=qualysapi.qualys.com
+plugger config vmaps-handler SCANNER_USER=<user>
+plugger config vmaps-handler SCANNER_PASSWORD=<password>
+plugger config vmaps-handler POLL_INTERVAL=86400   # daily
 plugger run
 ```
 
 ### Tenable.io API (Automated)
 
 ```bash
-plugger env set vmaps-handler SCANNER_TYPE=tenable-io-api
-plugger env set vmaps-handler SCANNER_ACCESS_KEY=abc123...
-plugger env set vmaps-handler SCANNER_SECRET_KEY=def456...
-plugger env set vmaps-handler POLL_INTERVAL=43200   # every 12h
+plugger config vmaps-handler SCANNER_TYPE=tenable-io-api
+plugger config vmaps-handler SCANNER_ACCESS_KEY=<access-key>
+plugger config vmaps-handler SCANNER_SECRET_KEY=<secret-key>
+plugger config vmaps-handler POLL_INTERVAL=43200   # every 12h
 plugger run
 ```
 
 ### Tenable.sc CSV (File)
 
 ```bash
-plugger env set vmaps-handler SCANNER_TYPE=tenable-sc-csv
+plugger config vmaps-handler SCANNER_TYPE=tenable-sc-csv
 # Place CSV exports in the /data/imports/ volume mount
 # The plugin picks up the most recent file automatically
 plugger run
@@ -173,7 +185,8 @@ The dashboard provides:
 |---|---|---|
 | `GET` | `/api/state` | Current plugin state (last import, history, stats). |
 | `POST` | `/api/import` | Trigger an import. Body: `{"scanner_type": "...", "import_file": "..."}`. |
-| `POST` | `/api/upload?filename=X` | Upload a scan file. Raw binary body. Returns `{"path": "..."}`. |
+| `POST` | `/api/upload?filename=X` | Upload a scan file. Raw binary body. Returns `{"status", "path", "size", "detected_scanner_type"}`. |
+| `POST` | `/api/debug` | Toggle debug mode (verbose logs and debug details in the import result). |
 | `GET` | `/api/vulns/summary` | Report + definition counts currently in the PCE. |
 | `POST` | `/api/vulns/delete` | Delete vulnerability data. Body: `{"scope": "...", "confirm": true}`. |
 | `GET` | `/healthz` | Health check. |
@@ -220,8 +233,8 @@ The parser modules live in `illumio_vuln_import/`:
 | `pce_client.py` | PCE vulnerability API helpers |
 
 Each processor produces two outputs:
-- `vulnerabilities`: dict of `{vuln_id: {href, name, score, ...}}` — the vulnerability definitions.
-- `detected_vulnerabilities`: list of `{ip_address, vulnerability_id, port, proto}` — where each vulnerability was found.
+- `vulnerabilities`: dict of `{vuln_id: {score, name, cve_ids}}` — the vulnerability definitions.
+- `detected_vulnerabilities`: list of `{ip_address, port, proto, vulnerability: {href}, workload: {href}, state}` — where each vulnerability was found (`port`, `proto` and `state` only when known).
 
 ## Reverse-Engineering Backstory
 
@@ -231,7 +244,7 @@ This plugin uses raw `requests` calls rather than the `illumio` SDK for vulnerab
 
 ## Reports
 
-When an import succeeds with matched detections, the plugin publishes a report to the Plugger output bus:
+When a scheduled import (`SCANNER_TYPE` set) succeeds with matched detections, the plugin publishes a report to the Plugger output bus. Imports triggered from the dashboard or `POST /api/import` do not publish one.
 
 ```
 Vulnerability import: 142 findings uploaded

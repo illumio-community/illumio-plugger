@@ -1,6 +1,6 @@
 # Example Plugins
 
-Plugger ships with twenty-one plugins that demonstrate different capabilities and are useful out of the box. Nineteen are built from this repository and available from the [plugin registry](https://illumio-community.github.io/illumio-plugger/). Two additional plugins (Policy GitOps and Policy Workflow) live in a dedicated repository. All can be installed with `plugger install <name>`.
+Plugger ships with thirty-four plugins. Thirty-two are built from this repository and available from the [plugin registry](https://illumio-community.github.io/illumio-plugger/). Two additional plugins (Policy GitOps and Policy Workflow) live in a dedicated repository. All can be installed with `plugger install <name>`. This page describes twenty-one of them; see the registry for the rest.
 
 ## PCE Health Monitor
 
@@ -25,7 +25,7 @@ plugger start pce-health-monitor
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `POLL_INTERVAL` | `30` | Seconds between health checks |
+| `POLL_INTERVAL` | `120` | Seconds between health checks |
 | `PCE_TLS_SKIP_VERIFY` | `false` | Skip TLS verification |
 
 ---
@@ -54,7 +54,7 @@ plugger start traffic-reporter
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `POLL_INTERVAL` | `300` | Seconds between traffic queries |
+| `POLL_INTERVAL` | `3600` | Seconds between traffic queries |
 | `LOOKBACK_HOURS` | `24` | Hours of traffic history |
 | `MAX_RESULTS` | `10000` | Maximum flows per query |
 | `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS verification |
@@ -85,7 +85,7 @@ plugger start policy-diff
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `POLL_INTERVAL` | `120` | Seconds between comparisons |
+| `POLL_INTERVAL` | `3600` | Seconds between comparisons |
 | `EVENT_LOOKBACK_HOURS` | `72` | Hours of audit events to fetch |
 | `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS verification |
 
@@ -186,7 +186,7 @@ plugger install ai-assisted-rules \
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `POLL_INTERVAL` | `300` | Seconds between analysis runs |
+| `POLL_INTERVAL` | `3600` | Seconds between analysis runs |
 | `LOOKBACK_HOURS` | `24` | Hours of traffic to analyze |
 | `AI_PROVIDER` | | `anthropic`, `openai`, or `ollama` (optional) |
 | `AI_API_KEY` | | API key for the LLM provider (optional) |
@@ -220,7 +220,7 @@ plugger install stale-workloads
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `POLL_INTERVAL` | `600` | Seconds between checks |
+| `POLL_INTERVAL` | `3600` | Seconds between checks |
 | `STALE_DAYS` | `7` | Days without heartbeat to consider stale |
 | `OFFLINE_HOURS` | `24` | Hours offline to flag |
 | `CHECK_TRAFFIC` | `true` | Check for workloads with zero traffic |
@@ -265,7 +265,7 @@ plugger install palo-alto-dag-sync
 | `PALO_HOST` | | Panorama or firewall hostname |
 | `PALO_API_KEY` | | PAN-OS API key |
 | `PALO_TLS_SKIP_VERIFY` | `true` | Skip TLS verification for PAN-OS |
-| `SYNC_INTERVAL` | `300` | Seconds between syncs |
+| `SYNC_INTERVAL` | `3600` | Seconds between syncs |
 | `TAG_PREFIX` | `illumio` | Prefix for PAN-OS tags |
 | `TAG_FORMAT` | `{prefix}-{key}-{value}` | Tag name format |
 | `SYNC_LABELS` | `role,app,env,loc` | Label keys to sync |
@@ -315,7 +315,7 @@ plugger install rule-scheduler
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CHECK_INTERVAL` | `60` | Seconds between schedule checks |
+| `CHECK_INTERVAL` | `120` | Seconds between schedule checks |
 | `TZ` | `UTC` | Timezone for schedule evaluation |
 
 **Features:**
@@ -383,10 +383,11 @@ plugger install app-dependency-intel
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `SCAN_INTERVAL` | `3600` | Seconds between analysis runs |
-| `LOOKBACK_HOURS` | `168` | Hours of traffic history to analyze (7 days) |
-| `MAX_TRAFFIC_RESULTS` | `100000` | Maximum traffic flows to query |
-| `COMPLIANCE_ZONES` | `{}` | JSON map of zone name to label selector |
-| `RESILIENCY_WEIGHTS` | _(built-in)_ | Custom weights for resiliency scoring |
+| `LOOKBACK_DAYS` | `30` | Days of traffic to analyze for dependencies |
+| `MAX_FLOWS` | `200000` | Maximum traffic flows to process |
+| `GROUP_BY` | `app,env` | Label keys for application grouping. Not used by the plugin at present |
+| `HUB_THRESHOLD` | `4` | Minimum consumers to flag as infrastructure hub |
+| `SPOF_THRESHOLD` | `1` | Maximum provider workloads before SPOF warning |
 
 **Analysis engines:**
 - **Blast Radius** — downstream impact if a workload/app goes offline
@@ -408,7 +409,10 @@ Sync BMC Helix/Remedy CMDB configuration items to Illumio labels. Queries CIs vi
 
 **Install:**
 ```bash
-plugger install remedy-cmdb-sync
+plugger install remedy-cmdb-sync \
+  --env REMEDY_HOST=remedy.example.com \
+  --env REMEDY_USER=api-user \
+  --env REMEDY_PASSWORD=your-password
 ```
 
 **Modes:**
@@ -453,7 +457,7 @@ plugger install policy-resolver
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `POLL_INTERVAL` | `600` | Seconds between resolution runs |
+| `POLL_INTERVAL` | `3600` | Seconds between resolution runs |
 | `RESOLVE_DRAFT` | `false` | Resolve draft policy instead of active |
 
 **Features:**
@@ -480,7 +484,7 @@ Supports: **Zscaler ZPA** · **Netskope NPA** · **Cloudflare Access** · **Cisc
 
 **Install:**
 ```bash
-plugger install ztna-sync
+plugger install ztna-sync --env ZTNA_PROVIDER=zscaler
 ```
 
 **Config:**
@@ -525,7 +529,10 @@ Bi-directional sync between Illumio PCE and Infoblox IPAM/DDI. Maps Illumio labe
 
 **Install:**
 ```bash
-plugger install infoblox-ipam-sync
+plugger install infoblox-ipam-sync \
+  --env INFOBLOX_HOST=infoblox.example.com \
+  --env INFOBLOX_USER=api-user \
+  --env INFOBLOX_PASSWORD=your-password
 ```
 
 **Modes:**
@@ -574,9 +581,10 @@ plugger install ven-fleet-manager
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `SCAN_INTERVAL` | `600` | Seconds between fleet scans |
-| `BATCH_SIZE` | `500` | Workloads per batch for progression API calls |
-| `HEALTH_THRESHOLD` | `90` | Fleet health score threshold for alerts |
+| `SCAN_INTERVAL` | `3600` | Seconds between fleet scans |
+| `OFFLINE_THRESHOLD_HOURS` | `24` | Hours offline to flag as concerning |
+| `STALE_HEARTBEAT_HOURS` | `48` | Hours since heartbeat to flag as stale |
+| `TARGET_VEN_VERSION` | _(auto-detect)_ | Target VEN version for upgrade readiness |
 
 **Features:**
 - **Enforcement progression pipeline** — visualize workloads moving from idle → visibility → selective → full enforcement with stage counts and velocity
@@ -599,26 +607,30 @@ Sync Illumio workloads to FortiGate firewalls using two complementary methods: R
 
 **Install:**
 ```bash
-plugger install fortigate-sync
+plugger install fortigate-sync \
+  --env FG_HOST=fortigate.example.com \
+  --env FG_RSSO_SECRET=your-rsso-secret
 ```
 
 **Modes:**
-- **RSSO** — Sends RADIUS accounting packets to populate the FortiGate RSSO auth table with workload IP-to-group mappings. FortiGate identity-based policies then match traffic by group.
-- **REST API** — Creates and maintains address objects and address groups on FortiGate via the REST API, keyed by Illumio labels.
-- **Both** — Runs RSSO and REST API sync simultaneously.
+- **RSSO** (`SYNC_MODE=rsso`) — Sends RADIUS accounting packets to populate the FortiGate RSSO auth table with workload IP-to-group mappings. FortiGate identity-based policies then match traffic by group.
+- **REST API** (`SYNC_MODE=objects`) — Creates and maintains address objects and address groups on FortiGate via the REST API, keyed by Illumio labels.
+- **Both** (`SYNC_MODE=both`) — Runs RSSO and REST API sync simultaneously.
 
 **Config:**
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `FORTIGATE_HOST` | _(required)_ | FortiGate hostname or IP |
-| `FORTIGATE_API_KEY` | _(required for REST)_ | FortiGate REST API key |
-| `FORTIGATE_VDOM` | `root` | FortiGate VDOM |
-| `SYNC_MODE` | `rsso` | `rsso`, `rest`, or `both` |
-| `RSSO_SECRET` | _(required for RSSO)_ | RADIUS shared secret |
-| `RSSO_PORT` | `1813` | RADIUS accounting port |
-| `LABEL_GROUP_MAP` | _(built-in)_ | JSON mapping of Illumio labels to FortiGate groups |
-| `SCAN_INTERVAL` | `300` | Seconds between sync cycles |
+| `FG_HOST` | _(required)_ | FortiGate hostname or IP |
+| `FG_RSSO_SECRET` | _(required)_ | RSSO shared secret (must match the FortiGate connector config) |
+| `FG_RSSO_PORT` | `1813` | FortiGate RADIUS accounting port |
+| `FG_API_TOKEN` | | FortiGate REST API token (for address object sync) |
+| `FG_VDOM` | `root` | FortiGate VDOM name |
+| `SYNC_MODE` | `rsso` | `rsso`, `objects`, or `both` |
+| `SYNC_INTERVAL` | `300` | Seconds between sync cycles |
+| `LABEL_GROUPS` | | JSON array of label-to-group mappings |
+| `DEFAULT_RSSO_GROUP` | `ILLUMIO_WORKLOADS` | RSSO group name when no label group mapping matches |
+| `ADDRESS_PREFIX` | `illumio-` | Prefix for FortiGate address objects |
 
 **Features:**
 - Dual sync modes (RSSO + REST API) for maximum flexibility
@@ -639,7 +651,10 @@ Bi-directional sync between VMware vCenter and Illumio PCE. Discovers VMs via py
 
 **Install:**
 ```bash
-plugger install vcenter-sync
+plugger install vcenter-sync \
+  --env VCENTER_HOST=vcenter.example.com \
+  --env VCENTER_USER=administrator@vsphere.local \
+  --env VCENTER_PASSWORD=your-password
 ```
 
 **Modes:**

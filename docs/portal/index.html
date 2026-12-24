@@ -118,7 +118,7 @@ html:not(.dark) .docs-content ul,html:not(.dark) .docs-content ol { color:#37415
         Plugin Framework for<br><span class="gradient-text">Illumio PCE</span>
     </h1>
     <p class="text-xl text-gray-300 max-w-2xl mx-auto mb-10 fade-in fade-d1">
-        The agent-native Illumio plugin framework. Manage PCE plugins as Docker containers. Python SDK, shared reporting bus (Slack/Teams/email/webhook), web dashboard, AI-assisted policy, and a plugin registry with 33 plugins.
+        The agent-native Illumio plugin framework. Manage PCE plugins as Docker containers. Python SDK, shared reporting bus (Slack/Teams/email/webhook), web dashboard, AI-assisted policy, and a plugin registry with 34 plugins.
     </p>
     <p class="text-sm text-gray-400 max-w-2xl mx-auto mb-10 -mt-6 fade-in fade-d1">
         Agent-native means plugger is built to be authored and operated by AI coding agents: Claude Code scaffolds plugins through the build-plugin skill, the dashboard, HTTP APIs and reporting bus are all drivable by an agent, and the Python SDK keeps a working plugin to roughly 50 lines.
@@ -826,6 +826,14 @@ html:not(.dark) .docs-content ul,html:not(.dark) .docs-content ol { color:#37415
                         <li><strong>Stop did not last</strong> &mdash; with <code>plugger run</code> active, a daemon plugin stopped from the CLI or the dashboard was started again about a second later. It now stays stopped until it is started again.</li>
                         <li><strong>Restart started the plugin twice</strong> &mdash; a restart from the CLI or the dashboard (including Save &amp; Restart) was followed by a second restart from the daemon, logged as a crash.</li>
                         <li><strong>Uninstall did not last</strong> &mdash; with <code>plugger run</code> active, an uninstalled daemon plugin came back within a second, and an uninstalled cron plugin at its next run.</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-yellow-400 mb-1">Documentation</h4>
+                    <ul class="text-gray-300 space-y-1 ml-4 list-disc">
+                        <li><strong>Docs checked against the code</strong> &mdash; CLI reference, handbook, configuration and operations guides and all 34 plugin docs were audited line by line (December 24): wrong defaults and setting names corrected, <code>plugger output</code>, <code>reload</code> and <code>self-update</code> documented</li>
+                        <li><strong>Dashboard HTTPS</strong> &mdash; <code>plugger init</code> enables TLS with a self-signed certificate, so the dashboard is at <code>https://localhost:8800</code>; the docs now say so, and that plugin report publishing needs <code>plugger.tls.enabled: false</code> for now</li>
+                        <li><strong>Known limits written down</strong> &mdash; config values cannot be overridden with <code>PLUGGER_*</code> environment variables, outputs are loaded when <code>plugger run</code> starts, and a crash-looping plugin keeps being retried</li>
                     </ul>
                 </div>
             </div>
@@ -1962,11 +1970,11 @@ html:not(.dark) .docs-content ul,html:not(.dark) .docs-content ol { color:#37415
 <span class="text-gray-400"># Browse and install plugins</span>
 <span class="text-blue-400">$</span> plugger search
 NAME                  VERSION  MODE    DESCRIPTION
-ai-security-report    0.1.0    daemon  AI-powered security posture analysis...
-ai-assisted-rules     0.2.0    daemon  Policy advisor — tiered rules...
-pce-health-monitor    0.1.0    daemon  Real-time PCE health dashboard...
-traffic-reporter      0.1.0    daemon  Interactive traffic flow analysis...
-rule-scheduler        0.1.0    daemon  Time-based rule scheduling...
+ai-security-report    0.1.1    daemon  AI-powered security posture analysis...
+ai-assisted-rules     0.2.1    daemon  Policy advisor — tiered rules...
+pce-health-monitor    0.1.1    daemon  Real-time PCE health dashboard...
+traffic-reporter      0.2.2    daemon  Interactive traffic flow analysis...
+rule-scheduler        0.1.1    daemon  Time-based rule scheduling...
 
 <span class="text-blue-400">$</span> plugger install ai-security-report
 <span class="text-blue-400">$</span> plugger install pce-health-monitor
@@ -1974,7 +1982,7 @@ rule-scheduler        0.1.0    daemon  Time-based rule scheduling...
 <span class="text-gray-400"># Start everything</span>
 <span class="text-blue-400">$</span> plugger run
 Plugger running: 2 plugin(s) active
-Dashboard: http://localhost:8800</pre>
+Dashboard: https://localhost:8800</pre>
     </div>
 </div>
 </section>
@@ -1983,7 +1991,7 @@ Dashboard: http://localhost:8800</pre>
 <section class="py-20 px-6 border-t border-gray-800">
 <div class="max-w-4xl mx-auto text-center">
     <h2 class="text-3xl font-bold text-white mb-4">Build your own plugin</h2>
-    <p class="text-gray-300 mb-8 max-w-lg mx-auto">Scaffold a new plugin in Go, Shell, or Python. Runs as a Docker container with automatic PCE credential injection.</p>
+    <p class="text-gray-300 mb-8 max-w-lg mx-auto">Scaffold a new plugin in Go, Shell, Python, or JavaScript. Runs as a Docker container with automatic PCE credential injection.</p>
     <div class="flex flex-wrap gap-4 justify-center mb-6">
         <code class="bg-dark-800 border border-gray-700 rounded-lg px-4 py-2 text-sm font-mono text-green-300">plugger create my-plugin -t go</code>
         <code class="bg-dark-800 border border-gray-700 rounded-lg px-4 py-2 text-sm font-mono text-yellow-300">plugger create my-plugin -t shell</code>
@@ -2041,7 +2049,7 @@ Plugger is a plugin framework for the Illumio Policy Compute Engine (PCE). It le
 | Requirement | Purpose | Notes |
 |-------------|---------|-------|
 | **Docker** | Runs plugins as containers | Docker Desktop, Colima, Rancher Desktop, Podman, or Docker Engine |
-| **Go 1.21+** | Build plugger CLI from source | Optional if using a pre-built release binary |
+| **Go 1.25+** | Build plugger CLI from source | Optional if using a pre-built release binary |
 | **Illumio PCE** | The PCE you want to extend | API key with read access (write for some plugins) |
 | **PCE API credentials** | Authenticate plugins to the PCE | API key + secret pair from PCE console |
 
@@ -2103,16 +2111,6 @@ make build
 export PATH=$PATH:$(pwd)/bin
 \`\`\`
 
-## First Run
-
-Start the plugger server:
-
-\`\`\`bash
-plugger run --addr 0.0.0.0:8800
-\`\`\`
-
-This starts the orchestrator and web dashboard on port 8800. Without any plugins installed it will show an empty dashboard.
-
 ## Configure PCE Connection
 
 Run the interactive setup wizard:
@@ -2133,7 +2131,6 @@ pce:
   tlsSkipVerify: false
 
 plugger:
-  dataDir: ~/.plugger
   network: plugger-net
 \`\`\`
 
@@ -2147,9 +2144,19 @@ plugger install traffic-reporter
 
 This pulls the container image from the registry, registers the plugin, and prepares it for launch. Plugger automatically injects your PCE credentials into the container.
 
+## First Run
+
+Start the plugger server:
+
+\`\`\`bash
+plugger run --addr 0.0.0.0:8800
+\`\`\`
+
+This starts the orchestrator and web dashboard on port 8800, and starts the installed plugins.
+
 ## Open the Dashboard
 
-Navigate to \`http://localhost:8800\` in your browser. You will see the traffic-reporter tile. Click **Start** to launch it, then click the plugin tile to open its embedded dashboard.`
+Navigate to \`https://localhost:8800\` in your browser (self-signed certificate, generated by \`plugger init\`; with \`plugger.tls.enabled: false\` the address is \`http://localhost:8800\`). You will see the traffic-reporter tile, already running. Click **Open UI** on the tile to open the plugin's dashboard in a new tab.`
 },
 "ch2-working-with-plugins": {
     title: "Chapter 2: Working with Plugins",
@@ -2189,6 +2196,8 @@ Install from a container image reference:
 plugger install ghcr.io/illumio-community/plugger-traffic-reporter:latest
 \`\`\`
 
+A plugin installed while \`plugger run\` is running is supervised only after \`plugger run\` is restarted.
+
 ## Listing Installed Plugins
 
 \`\`\`bash
@@ -2197,7 +2206,7 @@ plugger list
 plugger ls
 \`\`\`
 
-Shows all installed plugins with their current status (running, stopped, errored), mode (daemon/cron/event), and uptime.
+Shows all installed plugins with their version, mode (daemon/cron/event), state (installed, starting, running, stopped, errored), and whether they are enabled.
 
 ## Starting, Stopping, and Restarting
 
@@ -2213,14 +2222,15 @@ plugger restart traffic-reporter  # Stop + start with a fresh container
 plugger uninstall traffic-reporter
 \`\`\`
 
-Removes the plugin, its container, and its registration. Volume data under \`~/.plugger/volumes/<name>/\` is preserved by default.
+Removes the plugin, its container, and its registration. Volume data under \`~/.plugger/volumes/<name>/\` is preserved.
 
 ## Plugin Configuration
 
-There are two ways to configure plugins:
+There are three ways to configure plugins:
 
-1. **Dashboard** — Open the web dashboard at \`http://localhost:8800\`, navigate to \`/config\` or click the gear icon on a plugin tile. Environment variables can be edited and saved.
-2. **Per-plugin API** — Access the plugin configuration at \`/plugins/{name}\` in the dashboard for plugin-specific settings.
+1. **CLI** — \`plugger config <plugin>\` lists the settings, \`plugger config <plugin> KEY=VALUE [...]\` sets them, \`--unset KEY\` resets one, and \`--restart\` restarts a running plugin so the change applies at once.
+2. **Dashboard** — Open the web dashboard at \`https://localhost:8800\` (self-signed certificate, generated by \`plugger init\`; with \`plugger.tls.enabled: false\` the address is \`http://localhost:8800\`) and navigate to **Config** (\`/config\`). Environment variables can be edited and saved.
+3. **Plugin page** — The page of a plugin at \`/plugins/{name}\` in the dashboard has a **Configuration** section for plugin-specific settings.
 
 Environment variable overrides at install time:
 
@@ -2239,7 +2249,7 @@ plugger logs traffic-reporter -n 500   # Last 500 lines
 plugger logs traffic-reporter --since 1h  # Last hour
 \`\`\`
 
-From the dashboard: click a plugin tile, then click the **Logs** tab to see live log output with auto-scroll and search.
+From the dashboard: open a plugin's page; the **Logs** section shows live log output with auto-scroll.
 
 ## Health Checks and Auto-Restart
 
@@ -2252,7 +2262,7 @@ health:
   interval: 30s
 \`\`\`
 
-If the health check fails, plugger restarts the container with exponential backoff (1s, 2s, 4s, 8s, 16s). After 5 consecutive failures the plugin is marked as **errored** and requires manual restart. If the container stays healthy for 30+ seconds, the failure counter resets.`
+After \`retries\` (default 3) failed checks in a row the container is restarted. A daemon plugin whose container exits is restarted too. Restarts use exponential backoff (1s, 2s, 4s, 8s, 16s). The failure counter goes back to zero 30 seconds after each successful restart, so a plugin that starts and then crashes keeps being retried. Plugger gives up only when the container cannot be started more than 5 times in a row: the plugin is then marked as **errored** and waits for a manual start. A plugin you stop stays stopped. All of this happens only under \`plugger run\`.`
 },
 "ch3-building-your-own-plugin": {
     title: "Chapter 3: Building Your Own Plugin",
@@ -2267,7 +2277,7 @@ Plugger ships with templates in four languages:
 plugger create my-plugin -t python      # Python with Illumio SDK
 plugger create my-plugin -t go          # Go with HTTP server
 plugger create my-plugin -t shell       # Shell with curl + jq
-plugger create my-plugin -t javascript  # Node.js with Express
+plugger create my-plugin -t javascript  # Node.js, no dependencies
 \`\`\`
 
 Or start from the template directories:
@@ -2304,8 +2314,8 @@ health:
   port: 8080
   interval: 30s
 resources:
-  memory: 256m
-  cpu: "0.5"
+  memoryLimit: 256m
+  cpuLimit: "0.5"
 \`\`\`
 
 ### 2. \`.plugger/metadata.yaml\` — Container Metadata
@@ -2334,12 +2344,12 @@ info:
 
 ### 3. \`Dockerfile\` — Container Image
 
-Standard Dockerfile. The key requirement is copying the metadata file:
+Standard Dockerfile. The key requirement is copying both manifests into \`/.plugger/\` (\`plugger install\` reads \`/.plugger/plugin.yaml\` from the image when you install by image reference or from a registry):
 
 \`\`\`dockerfile
 FROM python:3.11-slim
 COPY .plugger/metadata.yaml /.plugger/metadata.yaml
-COPY plugin.yaml /plugin.yaml
+COPY plugin.yaml /.plugger/plugin.yaml
 COPY main.py /app/main.py
 WORKDIR /app
 RUN pip install illumio
@@ -2394,7 +2404,7 @@ ports:
     path: /
 \`\`\`
 
-The dashboard is accessible at \`http://plugger:8800/plugins/{name}/ui/\` through the reverse proxy. Use Tailwind CSS with dark mode support to match the plugger theme. The recommended pattern:
+The dashboard is accessible at \`https://localhost:8800/plugins/{name}/ui/\` through the reverse proxy. Use Tailwind CSS with dark mode support to match the plugger theme. The recommended pattern:
 
 \`\`\`html
 <html class="dark">
@@ -2412,11 +2422,16 @@ The dashboard is accessible at \`http://plugger:8800/plugins/{name}/ui/\` throug
 When displaying PCE objects (workloads, labels, rulesets), always link HREFs to the PCE console:
 
 \`\`\`python
-def href_to_console_url(pce_host, pce_port, href):
-    """Convert an Illumio HREF to a clickable console URL."""
-    # /orgs/1/workloads/abc -> https://pce:8443/app#/workloads/abc
-    parts = href.split("/orgs/")[1].split("/", 1)
-    return f"https://{pce_host}:{pce_port}/app#/{parts[1]}"
+import os
+import re
+
+def pce_console_url(href):
+    """Convert a PCE API HREF to a clickable console URL."""
+    pce_host = os.environ.get("PCE_HOST", "localhost")
+    m = re.match(r'.*/orgs/\\d+/(.*)', href)
+    path = m.group(1) if m else href.lstrip('/')
+    path = path.replace('sec_policy/draft/', '').replace('sec_policy/active/', '')
+    return f"https://{pce_host}/#/{path}"
 \`\`\`
 
 ## Testing Locally
@@ -2440,7 +2455,7 @@ plugger logs my-plugin -f
 
 The reporting framework is a shared output bus for plugins. Instead of each plugin implementing its own Slack, email, or webhook integration, plugins publish reports to a central endpoint and plugger routes them to the configured output channels.
 
-This means a plugin author writes one \`POST\` call to publish a report, and the operator decides where reports go — Slack, email, webhook, or all three — without modifying the plugin.
+This means a plugin author writes one \`POST\` call to publish a report, and the operator decides where reports go — Slack, Teams, email, webhook, Splunk, or several of them — without modifying the plugin.
 
 ## Plugin Side: Publishing Reports
 
@@ -2454,12 +2469,14 @@ curl -X POST "$PLUGGER_URL/api/reports/publish" \\
     "title": "Daily Security Summary",
     "severity": "info",
     "tags": ["security", "daily"],
-    "body": "## Summary\n\n- 42 workloads scanned\n- 3 issues found",
+    "body": "## Summary\\n\\n- 42 workloads scanned\\n- 3 issues found",
     "data": {"score": 87, "issues": 3}
   }'
 \`\`\`
 
 The \`body\` field supports Markdown. The \`data\` field is an arbitrary JSON object that output handlers can use for structured processing.
+
+With TLS enabled, report publishing from plugins and \`plugger output test\` do not work, because both use plain HTTP. Set \`plugger.tls.enabled: false\` if you use the reporting framework.
 
 ## Config Side: Output Channels
 
@@ -2500,6 +2517,8 @@ plugger:
         severity: [warning, critical]
 \`\`\`
 
+A running \`plugger run\` loads outputs once at start. After changing outputs, restart \`plugger run\`; \`plugger reload\` re-reads \`config.yaml\` and restarts plugins but does not reload outputs.
+
 ## Output Types
 
 | Type | Description | Key Config |
@@ -2528,7 +2547,7 @@ If no filters are set, the output receives all reports.
 
 ## Aggregation: Scheduled Digests
 
-For email outputs, you can enable digest mode to batch reports:
+An output with \`schedule\` and \`aggregate: true\` runs in digest mode and batches reports. An email example:
 
 \`\`\`yaml
 - type: email
@@ -2546,14 +2565,14 @@ Reports are accumulated and sent as a single email on the configured schedule.
 
 Verify that output channels work from the dashboard:
 
-1. Open the dashboard at \`http://localhost:8800\`
-2. Navigate to **Settings** > **Outputs**
-3. Click **Send Test** next to any configured output
+1. Open the dashboard at \`https://localhost:8800\` (self-signed certificate, generated by \`plugger init\`; with \`plugger.tls.enabled: false\` the address is \`http://localhost:8800\`)
+2. Navigate to **Reports**
+3. Click **Send Test Message** on any configured output
 
 Or via the API:
 
 \`\`\`bash
-curl -X POST http://localhost:8800/api/reports/test/security-alerts
+curl -k -X POST https://localhost:8800/api/reports/test/security-alerts
 \`\`\`
 
 (The output name is the last path segment; no request body is needed. The \`plugger output test <name>\` CLI calls this same endpoint.)
@@ -2565,12 +2584,13 @@ Implement the \`Output\` interface to add a custom output handler:
 \`\`\`go
 type Output interface {
     Name() string
-    Send(report Report) error
-    TestConnection() error
+    Type() string
+    Send(ctx context.Context, report *Report) error
+    SendBatch(ctx context.Context, reports []*Report) error
 }
 \`\`\`
 
-Register it in the output registry and it will be available as a new \`type\` in the config.`
+Add it to the \`newOutput()\` factory in \`internal/reports/router.go\` and its settings to \`OutputConfig\` in \`internal/config/config.go\`, and it will be available as a new \`type\` in the config.`
 },
 "ch5-configuration-reference": {
     title: "Chapter 5: Configuration Reference",
@@ -2579,13 +2599,13 @@ Register it in the output registry and it will be available as a new \`type\` in
 
 ## Full config.yaml
 
-The global configuration file lives at \`~/.plugger/config.yaml\`. All values can be overridden via environment variables with the \`PLUGGER_\` prefix.
+The global configuration file lives at \`~/.plugger/config.yaml\`; \`--config <path>\` selects another file. Settings come from this file: \`PLUGGER_\` environment variables are not read as overrides. \`DOCKER_HOST\` is honoured for the Docker socket.
 
 \`\`\`yaml
 # PCE connection
 pce:
   host: pce.example.com        # PCE hostname (required)
-  port: 443                     # PCE port (default: 443)
+  port: 443                     # PCE port (8443 if omitted; plugger init writes 443)
   orgId: 1                      # Organization ID (default: 1)
   apiKey: api_xxx               # PCE API key (required)
   apiSecret: secret_xxx         # PCE API secret (required)
@@ -2593,25 +2613,24 @@ pce:
 
 # Plugger settings
 plugger:
-  dataDir: ~/.plugger           # Data directory for state and volumes
+  dataDir: /home/you/.plugger   # Data directory for state and volumes (plugger init writes the absolute path)
   network: plugger-net          # Docker network for plugin containers
-  webhookToken: ""              # Token for event webhook endpoint (auto-generated if empty)
-  eventPollInterval: 30         # Seconds between event polls
+  webhookToken: ""              # Token for event webhook endpoint (set one: a generated token is never shown in full)
 
-  # TLS (optional — generates self-signed cert if enabled without cert/key)
+  # TLS for the dashboard (plugger init writes enabled: true and a self-signed cert in ~/.plugger/tls/)
   # With self-signed: browsers show "unknown certificate" warnings until accepted
-  # Set enabled: false to use plain HTTP (recommended for local/dev use)
+  # With enabled: false, or without this block, the dashboard serves plain HTTP
   tls:
-    enabled: false
-    cert: /path/to/cert.pem     # BYO cert (optional, self-signed generated if empty)
-    key: /path/to/key.pem       # BYO key (optional)
+    enabled: true
+    certFile: /path/to/cert.pem # BYO cert (optional, self-signed used if empty)
+    keyFile: /path/to/key.pem   # BYO key (optional)
 
   # Authentication (optional)
   auth:
     enabled: false
     masterKey: "pk_master_xxx"
     dashboard:
-      method: key               # Authentication method for dashboard
+      method: key               # Reserved; only key login is implemented
       sessionTTL: 86400         # Session duration in seconds (24h)
     keys:                       # Per-user/team API keys
       - key: "pk_team_xxx"
@@ -2661,7 +2680,7 @@ logging:
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | \`host\` | string | _(required)_ | PCE hostname or IP |
-| \`port\` | int | \`443\` | PCE API port |
+| \`port\` | int | \`8443\` | PCE API port (\`plugger init\` proposes and writes 443) |
 | \`orgId\` | int | \`1\` | Organization ID |
 | \`apiKey\` | string | _(required)_ | API key (starts with \`api_\`) |
 | \`apiSecret\` | string | _(required)_ | API secret |
@@ -2674,19 +2693,17 @@ logging:
 | \`dataDir\` | string | \`~/.plugger\` | Root directory for all plugger data |
 | \`network\` | string | \`plugger-net\` | Docker network name for inter-plugin communication |
 | \`dockerSocket\` | string | _(auto)_ | Docker socket path (auto-detected, override for Colima/Podman) |
-| \`registry\` | string | _(official)_ | Default plugin registry URL |
-| \`webhookToken\` | string | _(auto)_ | Bearer token for the \`/api/events/trigger\` endpoint |
-| \`eventPollInterval\` | int | \`30\` | Seconds between PCE event polls |
-| \`tls.enabled\` | bool | \`false\` | Enable HTTPS for the dashboard (self-signed if no cert provided) |
-| \`tls.cert\` | string | | Path to TLS certificate file (BYO cert) |
-| \`tls.key\` | string | | Path to TLS private key file (BYO key) |
+| \`webhookToken\` | string | _(auto)_ | Bearer token for the \`/api/events/trigger\` endpoint. If empty, a random token is generated at startup, but only its first 8 characters are printed, so set one |
+| \`tls.enabled\` | bool | \`false\` | Enable HTTPS for the dashboard (self-signed if no cert provided). \`plugger init\` writes \`true\` |
+| \`tls.certFile\` | string | | Path to TLS certificate file (BYO cert) |
+| \`tls.keyFile\` | string | | Path to TLS private key file (BYO key) |
 | \`auth.enabled\` | bool | \`false\` | Enable API key authentication |
 | \`auth.masterKey\` | string | | Master API key with full access |
-| \`auth.dashboard.method\` | string | \`key\` | Dashboard authentication method |
+| \`auth.dashboard.method\` | string | \`key\` | Reserved; only key login is implemented |
 | \`auth.dashboard.sessionTTL\` | int | \`86400\` | Session cookie TTL in seconds |
 | \`outputs\` | list | \`[]\` | Report output channel configurations (see below) |
 
-**TLS note:** When \`tls.enabled: true\` without cert/key paths, plugger generates a self-signed certificate. Browsers will show "unknown certificate" or TLS handshake errors until the cert is accepted. For local/dev use, set \`tls.enabled: false\` to use plain HTTP.
+**TLS note:** When \`tls.enabled: true\` without \`certFile\`/\`keyFile\`, plugger uses a self-signed certificate (\`plugger init\` generates it in \`~/.plugger/tls/\`). Browsers will show "unknown certificate" or TLS handshake errors until the cert is accepted. For local/dev use, set \`tls.enabled: false\` to use plain HTTP. With TLS enabled, report publishing from plugins and \`plugger output test\` do not work, because both use plain HTTP. Set \`plugger.tls.enabled: false\` if you use the reporting framework.
 
 ## Output Channel Fields
 
@@ -2695,7 +2712,7 @@ Each entry in \`outputs[]\` supports:
 | Field | Type | Used By | Description |
 |-------|------|---------|-------------|
 | \`name\` | string | all | Unique name for this output |
-| \`type\` | string | all | \`slack\`, \`teams\`, \`email\`, or \`webhook\` |
+| \`type\` | string | all | \`slack\`, \`teams\`, \`email\`, \`webhook\`, or \`splunk\` |
 | \`enabled\` | bool | all | Enable/disable (default: true) |
 | \`dryRun\` | bool | all | Log without sending (for testing) |
 | \`filter.severity\` | list | all | Filter by severity: \`[info, warning, critical]\` |
@@ -2713,8 +2730,13 @@ Each entry in \`outputs[]\` supports:
 | \`url\` | string | webhook | HTTP endpoint URL |
 | \`method\` | string | webhook | HTTP method (default: POST) |
 | \`headers\` | map | webhook | HTTP headers (\`\${ENV_VAR}\` expansion supported) |
+| \`hecUrl\` | string | splunk | HEC base URL or \`/services/collector\` endpoint |
+| \`hecTokenEnv\` | string | splunk | Env var name containing the HEC token |
+| \`index\` | string | splunk | Target index (optional) |
+| \`sourcetype\` | string | splunk | Sourcetype (default: \`plugger:report\`) |
+| \`tlsSkipVerify\` | bool | splunk | Skip TLS certificate verification |
 
-Outputs can also be managed via CLI (\`plugger output add/list/remove/test\`) and the dashboard (/reports page). CLI/dashboard-managed outputs are stored in \`outputs.json\` and merged with config.yaml outputs at startup.
+Outputs can also be managed via CLI (\`plugger output add/list/remove/test\`) and the dashboard (/reports page). CLI/dashboard-managed outputs are stored in \`outputs.json\` and merged with config.yaml outputs at startup. A running \`plugger run\` loads outputs once at start: after adding or removing an output, restart \`plugger run\` (\`plugger reload\` does not reload outputs).
 
 ## Plugin plugin.yaml Fields
 
@@ -2733,9 +2755,9 @@ Outputs can also be managed via CLI (\`plugger output add/list/remove/test\`) an
 | \`health.endpoint\` | string | No | HTTP health check path |
 | \`health.port\` | int | No | Port for health checks |
 | \`health.interval\` | string | No | Check interval (e.g., \`30s\`) |
-| \`resources.memory\` | string | No | Memory limit (e.g., \`256m\`) |
-| \`resources.cpu\` | string | No | CPU limit (e.g., \`0.5\`) |
-| \`events.types[]\` | list | No | Event types to subscribe to (event mode) |
+| \`resources.memoryLimit\` | string | No | Memory limit (e.g., \`256m\`) |
+| \`resources.cpuLimit\` | string | No | CPU limit as a CPU count, like \`docker --cpus\` (e.g., \`0.5\`) |
+| \`events.types[]\` | list | In event mode | Event types to subscribe to (\`*\` matches all) |
 
 ## Plugin metadata.yaml Fields
 
@@ -2744,13 +2766,13 @@ Outputs can also be managed via CLI (\`plugger output add/list/remove/test\`) an
 | \`plugger\` | string | Yes | Always \`v1\` |
 | \`ports[]\` | list | No | Port declarations |
 | \`ports[].port\` | int | Yes | Container port number |
-| \`ports[].type\` | string | Yes | \`ui\` (proxied) or \`api\` (internal) |
+| \`ports[].type\` | string | No | \`ui\`, \`api\`, \`service\`, or \`metrics\` (the dashboard proxy uses the first \`ui\` or \`api\` port) |
 | \`ports[].name\` | string | No | Human-readable port name |
 | \`ports[].path\` | string | No | URL path prefix for UI proxy |
 | \`config[]\` | list | No | Configuration variable metadata |
 | \`config[].name\` | string | Yes | Variable name |
 | \`config[].description\` | string | No | Human-readable description |
-| \`config[].type\` | string | No | \`string\`, \`int\`, \`bool\`, \`json\` |
+| \`config[].type\` | string | No | \`string\`, \`int\`, \`bool\`, \`secret\` |
 | \`config[].default\` | string | No | Default value |
 | \`volumes[]\` | list | No | Volume mount declarations |
 | \`volumes[].path\` | string | Yes | Container mount path |
@@ -2769,11 +2791,12 @@ Every plugin container receives the following environment variables automaticall
 | \`PCE_ORG_ID\` | \`pce.orgId\` | Organization ID |
 | \`PCE_API_KEY\` | \`pce.apiKey\` | API key |
 | \`PCE_API_SECRET\` | \`pce.apiSecret\` | API secret |
-| \`PCE_TLS_SKIP_VERIFY\` | \`pce.tlsSkipVerify\` | TLS verification setting |
-| \`PLUGGER_URL\` | computed | URL of the plugger dashboard |
+| \`PLUGGER_URL\` | fixed | Always \`http://host.docker.internal:8800\` |
 | \`PLUGGER_PLUGIN_NAME\` | computed | Name of the current plugin |
+| \`PLUGGER_WEBHOOK_TOKEN\` | \`plugger.webhookToken\` | Only when \`webhookToken\` is set |
+| \`PYTHONUNBUFFERED\` | fixed | Always \`1\` |
 
-Plus any custom variables declared in \`plugin.yaml\` \`env[]\` and \`metadata.yaml\` \`config[]\`.`
+Plus any custom variables declared in \`plugin.yaml\` \`env[]\` and \`metadata.yaml\` \`config[]\`. \`PCE_TLS_SKIP_VERIFY\` is not injected: a plugin gets it only if its own \`plugin.yaml\` or \`metadata.yaml\` declares it.`
 },
 "ch6-operating-in-production": {
     title: "Chapter 6: Operating in Production",
@@ -2793,10 +2816,9 @@ Requires=docker.service
 [Service]
 Type=simple
 User=plugger
-ExecStart=/usr/local/bin/plugger run --addr 0.0.0.0:8800
+ExecStart=/usr/local/bin/plugger run --addr 0.0.0.0:8800 --config /etc/plugger/config.yaml
 Restart=on-failure
 RestartSec=5
-Environment=PLUGGER_CONFIG=/etc/plugger/config.yaml
 
 [Install]
 WantedBy=multi-user.target
@@ -2834,17 +2856,19 @@ Save to \`~/Library/LaunchDaemons/com.plugger.daemon.plist\` and load with \`lau
 
 ## TLS Configuration
 
-Enable HTTPS for the dashboard and API:
+\`plugger init\` writes \`plugger.tls.enabled: true\` and generates a self-signed certificate in \`~/.plugger/tls/\`, so the dashboard and API are served over HTTPS at \`https://localhost:8800\`. To use your own certificate:
 
 \`\`\`yaml
 plugger:
   tls:
     enabled: true
-    cert: /etc/plugger/tls/cert.pem
-    key: /etc/plugger/tls/key.pem
+    certFile: /etc/plugger/tls/cert.pem
+    keyFile: /etc/plugger/tls/key.pem
 \`\`\`
 
-With TLS enabled, the dashboard is served over HTTPS. All plugin-to-plugger communication uses the internal Docker network and does not require TLS.
+With TLS enabled, the dashboard is served over HTTPS only. Without \`plugger.tls.enabled: true\` (a hand-written config, or one from an older init) it serves plain HTTP at \`http://localhost:8800\`.
+
+With TLS enabled, report publishing from plugins and \`plugger output test\` do not work, because both use plain HTTP. Set \`plugger.tls.enabled: false\` if you use the reporting framework.
 
 ## API Authentication
 
@@ -2858,7 +2882,7 @@ With TLS enabled, the dashboard is served over HTTPS. All plugin-to-plugger comm
 ### Managing Keys
 
 \`\`\`bash
-# Create a key with specific plugin permissions
+# Generate a key; prints it with the YAML to add under plugger.auth.keys in config.yaml
 plugger auth create-key --name "SOC Team" \\
   --plugins workload-isolator:write,ai-security-report:read
 
@@ -2868,11 +2892,13 @@ plugger auth list-keys
 # Test a key to see its permissions
 plugger auth test-key pk_soc_xxx
 
-# Revoke a key
+# Print the steps to revoke a key (remove it from config.yaml, then restart plugger)
 plugger auth revoke-key pk_soc_xxx
 \`\`\`
 
 When authentication is disabled (\`auth.enabled: false\`, the default), all endpoints are open. The \`/healthz\` endpoint is always open regardless of auth settings.
+
+With authentication enabled, every route except \`/healthz\` and \`/login\` needs an API key (Bearer header, \`?token=\`, or a dashboard session), including \`/api/reports/publish\` and \`/api/events/trigger\`. Plugins publish reports with only the webhook token as Bearer, which is not an API key, so with authentication enabled their reports are answered 401. The per-plugin \`read\` / \`write\` levels apply only to \`/plugins/{name}/...\` and \`/api/plugins/{name}/...\`; every other dashboard route needs just a key with \`dashboard: true\` (changing the PCE connection on \`/settings\` also needs \`access: write\`). Changes under \`plugger.auth\` need a restart of \`plugger run\`.
 
 ## Config Reload
 
@@ -2888,7 +2914,7 @@ Or send SIGHUP to the running process:
 kill -HUP $(pgrep plugger)
 \`\`\`
 
-This re-reads \`config.yaml\` and restarts all plugins with the updated credentials and settings. Useful for credential rotation — update the API key in config, send SIGHUP, and all plugins restart with the new credentials.
+This re-reads \`config.yaml\` and restarts all plugins with the updated credentials and settings; a plugin that had been stopped is started again. Output channels and \`plugger.auth\` settings are not reloaded: they need a restart of \`plugger run\`. Useful for credential rotation — update the API key in config, send SIGHUP, and all plugins restart with the new credentials.
 
 ## Credential Rotation
 
@@ -2906,14 +2932,14 @@ Plugin state is stored in \`~/.plugger/plugins.json\`. This file tracks installe
 
 ### Corruption Recovery
 
-The plugin store uses write-ahead logging with fsync:
+The plugin store is written atomically, with fsync:
 
 1. Writes to a temporary file
 2. Calls \`fsync\` to ensure data reaches disk
 3. Renames the temp file to \`plugins.json\` (atomic on most filesystems)
-4. Keeps a \`.backup\` copy of the previous state
+4. Keeps a \`.bak\` copy of the previous state
 
-If \`plugins.json\` is corrupted, plugger automatically recovers from \`plugins.json.backup\`. If both are corrupted, delete both files and reinstall your plugins.
+If \`plugins.json\` is corrupted, plugger automatically recovers from \`plugins.json.bak\`. If both are corrupted, delete both files and reinstall your plugins.
 
 Cross-process locking via \`flock\` prevents concurrent writes from multiple plugger instances.
 
@@ -2922,21 +2948,22 @@ Cross-process locking via \`flock\` prevents concurrent writes from multiple plu
 ### Health Endpoint
 
 \`\`\`bash
-curl http://localhost:8800/healthz
-# Returns 200 OK with JSON status
+curl -k https://localhost:8800/healthz
+# Returns 200 OK with {"status":"ok"}
 \`\`\`
 
-The \`/healthz\` endpoint is always accessible (no authentication required) and reports:
-- Plugger server status
-- Number of running/stopped/errored plugins
-- Docker connectivity
+The \`/healthz\` endpoint is always accessible (no authentication required) and returns \`{"status":"ok"}\` while the dashboard is serving. It does not report plugin counts or Docker connectivity; use \`/api/plugins\` for plugin state.
 
 ### Plugin Health Checks
 
-Plugins that declare a \`health\` section are monitored automatically. Health status is visible in:
+Daemon plugins that declare a \`health\` section are monitored automatically: after \`retries\` (default 3) failed checks in a row the container is restarted. \`health.port\` must also be listed under \`ports\` in \`metadata.yaml\`, or the check is skipped. Plugger keeps no separate health status; the plugin state is visible in:
 - The dashboard plugin tiles (green/yellow/red indicators)
 - \`plugger list\` output
 - \`/api/plugins\` JSON API
+
+\`/api/metrics\` and the dashboard Metrics page add a \`health\` value (\`healthy\`, \`unhealthy\`, \`idle\`) derived from that state.
+
+Under \`plugger run\`, a daemon plugin whose container exits is restarted with exponential backoff: 1s, 2s, 4s, 8s, 16s. A restart forced by a failed health check counts as a failure too. The failure counter goes back to zero 30 seconds after each successful restart, so a plugin that starts and then crashes keeps being retried. Plugger gives up only when more than 5 restarts in a row fail without such a reset, in practice when the container cannot be started at all: the plugin is then marked errored and waits for a manual start. A plugin stopped from the CLI or dashboard stays stopped.
 
 ### Monitoring Integration
 
@@ -2944,13 +2971,13 @@ Use the JSON APIs for integration with external monitoring:
 
 \`\`\`bash
 # All plugins status
-curl http://localhost:8800/api/plugins
+curl -k https://localhost:8800/api/plugins
 
 # Specific plugin
-curl http://localhost:8800/api/plugins/traffic-reporter
+curl -k https://localhost:8800/api/plugins/traffic-reporter
 
 # Event statistics
-curl http://localhost:8800/api/events/stats
+curl -k https://localhost:8800/api/events/stats
 \`\`\`
 
 ## Multi-Arch Images and GHCR Registry
@@ -2961,7 +2988,7 @@ All official plugin images are built for both \`amd64\` and \`arm64\` architectu
 ghcr.io/illumio-community/plugger-<plugin-name>:<version>
 \`\`\`
 
-Docker automatically pulls the correct architecture for your platform. The CI/CD pipeline builds multi-arch manifests using \`docker buildx\` on every release.
+Docker automatically pulls the correct architecture for your platform. The CI pipeline (\`.github/workflows/plugins.yaml\`) builds multi-arch images using \`docker buildx\` on every push to \`main\` that brings a plugin version not yet published.
 
 ### Custom Registry
 
@@ -2970,7 +2997,7 @@ Add a custom plugin registry:
 \`\`\`bash
 plugger repo add my-registry https://registry.example.com/plugins.json
 plugger repo list
-plugger search --repo my-registry
+plugger search               # searches every configured registry
 \`\`\``
 },
 "ch7-publishing-plugin-registry": {
@@ -3066,11 +3093,11 @@ docker push ghcr.io/my-org/plugger-my-custom-plugin:latest
 
 ### 5. CI/CD (Optional)
 
-Add a GitHub Actions workflow to auto-build on push — see the official plugger repo's \`.github/workflows/build.yml\` as a template. Key elements:
+Add a GitHub Actions workflow to auto-build on push — see the official plugger repo's \`.github/workflows/plugins.yaml\` as a template. Key elements:
 
 - Multi-arch builds (amd64/arm64) via docker/build-push-action
 - GHCR login via github.actor + GITHUB_TOKEN
-- Version injection via build args
+- Image tagged with the \`version\` from \`plugin.yaml\` plus \`:latest\`, built only when that version is not yet published
 
 ## Using a Custom Registry
 
@@ -3121,7 +3148,7 @@ Before publishing a plugin to your registry:
 - [ ] Image pushed to container registry and publicly accessible
 - [ ] \`registry.json\` entry matches the image name exactly
 - [ ] README.md documents configuration, API, and usage
-- [ ] Maturity level is honest (example/preview/prototype/production)
+- [ ] Maturity level is honest (example/preview/beta/prototype/production)
 
 ## Private Registries
 
@@ -3139,7 +3166,7 @@ When multiple registries have a plugin with the same name, the first match wins.
 1. Official registry (always first)
 2. Custom registries in the order they were added
 
-To override an official plugin with your fork, use \`plugger install --image ghcr.io/my-org/my-fork:latest my-plugin\` (direct image reference bypasses registry lookup).`
+To use your fork instead of an official plugin, uninstall the official one and install the fork by image reference: \`plugger install ghcr.io/my-org/my-fork:latest\` (a direct image reference bypasses registry lookup). \`plugger upgrade\` looks the name up in the registries again, official first.`
 }
 };
 
@@ -3212,7 +3239,7 @@ This guide walks you through installing plugger, connecting to your PCE, and run
 
 ## Prerequisites
 
-- **Go 1.21+** — to build plugger from source
+- **Go 1.25+** — only to build plugger from source
 - **Docker** — Docker Desktop, Colima, Rancher Desktop, Podman, or Docker Engine. Don't have it? [Get Docker](https://docs.docker.com/get-docker/), then run \`docker version\` to confirm it's running.
 - **Illumio PCE** — a running PCE instance with API key access
 
@@ -3246,11 +3273,12 @@ plugger init
 
 This runs the interactive setup wizard that:
 
-1. **Creates \`~/.plugger/\`** with directories for plugins, cache, and volumes
+1. **Creates \`~/.plugger/\`** with directories for plugins and cache
 2. **Auto-detects your Docker socket** — checks Docker Desktop, Colima, Rancher, Podman, \`DOCKER_HOST\`
 3. **Reads PCE credentials** from environment variables or \`.env\` file
 4. **Tests PCE connectivity** — verifies the PCE is reachable
 5. **Writes \`~/.plugger/config.yaml\`** with all detected settings
+6. **Generates a self-signed TLS certificate** in \`~/.plugger/tls/\`, so the dashboard serves HTTPS
 
 ### Using a .env File
 
@@ -3287,7 +3315,7 @@ plugger status pce-health-monitor   # Check status
 plugger run
 \`\`\`
 
-Starts all plugins with auto-restart, health checks, cron scheduling, event webhooks, and the web dashboard at \`http://localhost:8800\`.
+Starts all plugins with auto-restart, health checks, cron scheduling, event webhooks, and the web dashboard at \`https://localhost:8800\` (self-signed certificate, generated by \`plugger init\`; with \`plugger.tls.enabled: false\` the address is \`http://localhost:8800\`).
 
 ## Quick Reference
 
@@ -3297,10 +3325,12 @@ plugger search                      # Browse plugins
 plugger install <name>              # Install from registry
 plugger run                         # Start everything
 plugger list                        # Show all plugins
+plugger status                      # Overview
 plugger status <name>               # Plugin detail
 plugger logs <name> -f              # Follow logs
 plugger outdated                    # Check for updates
 plugger upgrade <name>              # Upgrade a plugin
+plugger config <name> KEY=VALUE     # Change a plugin setting
 \`\`\``
 },
 "installation": {
@@ -3312,7 +3342,7 @@ plugger upgrade <name>              # Upgrade a plugin
 
 | Requirement | Minimum | Notes |
 |-------------|---------|-------|
-| Go | 1.21+ | Only needed to build from source |
+| Go | 1.25+ | Only needed to build from source |
 | Docker | 20.10+ | Docker Desktop or Docker Engine |
 | Illumio PCE | 21.2+ | With API key access |
 
@@ -3331,11 +3361,13 @@ curl -LO "https://github.com/illumio-community/illumio-plugger/releases/latest/d
 sudo apt install ./plugger-$VER-linux-$(dpkg --print-architecture).deb
 
 # RHEL / Fedora / Rocky
+VER=$(curl -s https://api.github.com/repos/illumio-community/illumio-plugger/releases/latest | grep -oE '"tag_name": *"v[^"]+' | grep -oE '[0-9][^"]*')
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 sudo dnf install "https://github.com/illumio-community/illumio-plugger/releases/latest/download/plugger-$VER-linux-$ARCH.rpm"
 
 # Raw binary, any platform
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 curl -Lo plugger "https://github.com/illumio-community/illumio-plugger/releases/latest/download/plugger-$OS-$ARCH"
 chmod +x plugger && sudo mv plugger /usr/local/bin/
 \`\`\`
@@ -3385,17 +3417,23 @@ pce:
   tlsSkipVerify: false
 
 plugger:
-  dataDir: ~/.plugger
   network: plugger-net
-  eventPollInterval: 30
   webhookToken: ""
+  tls:
+    enabled: true    # written by plugger init; see Dashboard TLS below
 
 logging:
   level: info        # debug | info | warn | error
   format: text       # text | json
 \`\`\`
 
-All config values can be overridden via environment variables with the \`PLUGGER_\` prefix.
+Settings come from \`config.yaml\`; \`plugger --config <path>\` selects another file. \`PLUGGER_\` environment variables are not read as overrides. \`DOCKER_HOST\` is honoured for the Docker socket.
+
+## Dashboard TLS
+
+\`plugger init\` writes \`plugger.tls.enabled: true\` and generates a self-signed certificate in \`~/.plugger/tls/\` (\`cert.pem\`, \`key.pem\`). With that config \`plugger run\` and \`plugger dashboard\` serve HTTPS only, at \`https://localhost:8800\`. Without \`plugger.tls.enabled: true\` (a hand-written config, or one from an older init) they serve plain HTTP at \`http://localhost:8800\`. To use your own certificate, set \`plugger.tls.certFile\` and \`plugger.tls.keyFile\`.
+
+With TLS enabled, report publishing from plugins and \`plugger output test\` do not work, because both use plain HTTP. Set \`plugger.tls.enabled: false\` if you use the reporting framework.
 
 ## Installing Plugins
 
@@ -3427,7 +3465,7 @@ Four install sources:
 ## Commands
 
 ### \`plugger init\`
-Interactive setup wizard — auto-detects Docker, configures PCE connection. Safe to run multiple times.
+Interactive setup wizard — auto-detects Docker, configures PCE connection, generates a self-signed TLS certificate for the dashboard. Safe to run multiple times. Flag: \`--non-interactive\` (skip the prompts).
 
 ### \`plugger run\`
 Start all enabled plugins with scheduling, health checks, and dashboard.
@@ -3438,7 +3476,7 @@ Start all enabled plugins with scheduling, health checks, and dashboard.
 | \`--no-dashboard\` | \`false\` | Run without the web dashboard |
 
 ### \`plugger create <name>\`
-Scaffold a new plugin. Templates: \`go\`, \`shell\`, \`python\`.
+Scaffold a new plugin. Templates (\`-t\`): \`go\` (default), \`shell\`, \`python\`, \`javascript\` (alias \`js\`).
 
 \`\`\`bash
 plugger create my-plugin -t python
@@ -3458,42 +3496,54 @@ Remove a plugin and its container.
 Start a single plugin container.
 
 ### \`plugger stop <name>\`
-Stop a running plugin container.
+Stop a running plugin container. With \`plugger run\` active, it stays stopped until you start it again; a reload or a restart of \`plugger run\` starts every installed plugin.
 
 ### \`plugger restart <name>\`
-Restart a plugin (stop + start with fresh container).
+Restart a plugin (stop + start with fresh container). With \`plugger run\` active, the daemon keeps supervising the new container.
 
 ### \`plugger list\`
 List all installed plugins and state. Alias: \`plugger ls\`.
 
-### \`plugger status <name>\`
-Detailed status: container state, ports, volumes, config, errors.
+### \`plugger status [name]\`
+Without a name: overview (PCE, data directory, counts, one line per plugin). With a name: detailed status: container state, ports, volumes, config, errors.
+
+### \`plugger config <name> [KEY=VALUE ...]\`
+Show or change the settings of an installed plugin; without \`KEY=VALUE\` it lists them. Flags: \`--unset KEY\` (back to the default, repeatable), \`--restart\` (restart a running plugin so the change applies at once).
 
 ### \`plugger logs <name>\`
-View container logs. Flags: \`-f\` (follow), \`-n\` (tail lines), \`--since\` (duration).
+View container logs. Flags: \`-f\` (follow), \`-n\` (tail lines, default 100), \`--since\` (duration).
 
 ### \`plugger dashboard\`
-Start only the web dashboard (without orchestrator).
+Start only the web dashboard (without orchestrator). Flag: \`--addr\` (default \`localhost:8800\`).
 
 ### \`plugger search [query]\`
 Search plugins across registries. \`plugger search ai\` finds AI plugins.
 
 ### \`plugger outdated\`
-Check installed plugins against registry for updates.
+Check installed plugins against registry for updates. \`--pull\` also pulls each installed image and reports those whose digest changed.
 
 ### \`plugger upgrade <plugin>\`
-Upgrade to the latest version from registry.
+Reinstall a plugin from the registry at its current registry version; settings and the enabled state are kept. \`plugger upgrade --all\` does this for every plugin whose registry version differs. Alias: \`plugger reinstall\`.
 
 ### \`plugger auth\`
 Manage API keys for authentication. Subcommands:
 
-- \`plugger auth create-key --name "Name" --plugins plugin:access,...\` — generate a new key
+- \`plugger auth create-key --name "Name" --plugins plugin:access,...\` — generate a new key and print the YAML to add to \`config.yaml\` (also \`--dashboard=false\`, \`--description\`)
 - \`plugger auth list-keys\` — list configured keys (masked)
 - \`plugger auth revoke-key <prefix>\` — show revocation instructions
 - \`plugger auth test-key <key>\` — validate a key and show its permissions
 
 ### \`plugger repo\`
-Manage registries: \`repo list\`, \`repo add <name> <url>\`, \`repo remove <name>\`.
+Manage registries: \`repo list\` (alias \`ls\`), \`repo add <name> <url>\`, \`repo remove <name>\` (alias \`rm\`).
+
+### \`plugger output\`
+Manage report output channels: \`output add <name> --type slack|teams|email|webhook|splunk ...\`, \`output list\`, \`output remove <name>\`, \`output test <name>\`. A running \`plugger run\` loads outputs once at start: restart it after \`output add\` or \`output remove\` (\`plugger reload\` does not reload outputs). \`output test\` speaks plain HTTP and sends no API key, so it fails against a dashboard that serves HTTPS or has authentication enabled.
+
+### \`plugger reload\`
+Send SIGHUP to the running \`plugger run\`: it re-reads \`config.yaml\` and restarts the plugins with the new values. Output channels are not reloaded.
+
+### \`plugger self-update\`
+Update the \`plugger\` binary to the latest release, checked against the published \`SHA256SUMS\`. \`--force\` updates even when already on the latest version or on a dev build. Alias: \`plugger selfupdate\`.
 
 ### \`plugger version\`
 Print the plugger version.
@@ -3577,13 +3627,14 @@ info:
 
 ## Environment Variables
 
-Every plugin container receives: \`PCE_HOST\`, \`PCE_PORT\`, \`PCE_ORG_ID\`, \`PCE_API_KEY\`, \`PCE_API_SECRET\`, plus custom vars from manifest and metadata.
+Every plugin container receives: \`PCE_HOST\`, \`PCE_PORT\`, \`PCE_ORG_ID\`, \`PCE_API_KEY\`, \`PCE_API_SECRET\`, \`PLUGGER_PLUGIN_NAME\`, \`PLUGGER_URL\`, \`PYTHONUNBUFFERED=1\`, and \`PLUGGER_WEBHOOK_TOKEN\` when \`plugger.webhookToken\` is set, plus custom vars from manifest and metadata. \`PCE_TLS_SKIP_VERIFY\` is not injected: a plugin gets it only if its own \`plugin.yaml\` or \`metadata.yaml\` declares it.
 
 ## Templates
 
 - **Go** — compiled binary, HTTP server, health endpoint, signal handling
 - **Shell** — lightweight curl + jq scripts for PCE API calls
 - **Python** — Illumio SDK pre-installed for rapid development
+- **JavaScript** — Node.js with no dependencies (built-in \`https\` module); \`-t javascript\` or \`-t js\`
 
 ## Illumio SDK Quick Reference
 
@@ -3596,7 +3647,7 @@ pce.set_tls_settings(verify=False)
 
 ## Web UI via Reverse Proxy
 
-Declare \`type: ui\` in metadata ports. UI is accessible at \`http://plugger:8800/plugins/{name}/ui/\` through the dashboard reverse proxy.`
+Declare \`type: ui\` in metadata ports. UI is accessible at \`https://localhost:8800/plugins/{name}/ui/\` through the dashboard reverse proxy (\`http://\` when \`plugger.tls.enabled\` is false).`
 },
 "operations": {
     title: "Operations Guide",
@@ -3626,15 +3677,21 @@ WantedBy=multi-user.target
 
 ## Auto-Restart Behavior
 
-| Attempt | Backoff | After 5 fails |
-|---------|---------|----------------|
-| 1 | 1s | State → errored |
-| 2 | 2s | Manual restart resets counter |
-| 3 | 4s | |
-| 4 | 8s | |
-| 5 | 16s | |
+Under \`plugger run\`, a daemon plugin whose container exits is restarted with exponential backoff:
 
-If container stays running 30+ seconds, failure counter resets.
+| Attempt | Backoff |
+|---------|---------|
+| 1 | 1s |
+| 2 | 2s |
+| 3 | 4s |
+| 4 | 8s |
+| 5 | 16s |
+
+The failure counter goes back to zero 30 seconds after each successful restart, whether or not that container is still running, so a plugin that starts and then crashes keeps being retried (the backoff starts over). Plugger gives up only when more than 5 restarts in a row fail without such a reset, in practice when the container cannot be started at all: the plugin is then marked errored and waits for a manual start (\`plugger start\`, \`plugger restart\` or the dashboard), after which it is supervised again.
+
+Health checks run for daemon plugins only: after \`retries\` (default 3) failed checks in a row the container is restarted, and that restart counts as a failure too.
+
+A plugin stopped from the CLI or dashboard stays stopped, a manual restart is adopted rather than raced, and an uninstalled plugin is not brought back. \`plugger reload\` and every start of \`plugger run\` start every installed plugin, including ones that had been stopped. A plugin installed while \`plugger run\` is running is not scheduled or supervised until \`plugger run\` is restarted.
 
 ## Authentication
 
@@ -3646,7 +3703,7 @@ plugger:
     enabled: true
     masterKey: "pk_master_xxx"
     dashboard:
-      method: key
+      method: key          # not read: only key login exists
       sessionTTL: 86400
     keys:
       - key: "pk_soc_xxx"
@@ -3675,9 +3732,11 @@ plugger auth revoke-key pk_soc_xxx
 
 When auth is disabled (\`enabled: false\`, the default), all endpoints are open. The \`/healthz\` endpoint is always open regardless of auth settings.
 
+With authentication enabled, every route except \`/healthz\` and \`/login\` needs an API key (Bearer header, \`?token=\`, or a dashboard session), including \`/api/reports/publish\` and \`/api/events/trigger\`. Plugins publish reports with only the webhook token as Bearer, which is not an API key, so with authentication enabled their reports are answered 401. The per-plugin \`read\` / \`write\` levels apply only to \`/plugins/{name}/...\` and \`/api/plugins/{name}/...\`; every other dashboard route needs just a key with \`dashboard: true\` (changing the PCE connection on \`/settings\` also needs \`access: write\`). Changes under \`plugger.auth\` need a restart of \`plugger run\`.
+
 ## Monitoring
 
-- **Dashboard** at \`http://localhost:8800\` — plugin tiles, logs, controls
+- **Dashboard** at \`https://localhost:8800\` (self-signed certificate, generated by \`plugger init\`; with \`plugger.tls.enabled: false\` the address is \`http://localhost:8800\`) — plugin tiles, logs, controls
 - **JSON API** — \`/api/plugins\`, \`/api/plugins/<name>\`, \`/api/events/stats\`
 - **CLI** — \`plugger list\`, \`plugger status <name>\`, \`plugger logs <name> -f\`
 - **Docker** — \`docker ps --filter label=io.plugger.managed=true\`
@@ -3697,7 +3756,9 @@ When auth is disabled (\`enabled: false\`, the default), all endpoints are open.
 
 - Config: \`~/.plugger/config.yaml\`
 - Plugin state: \`~/.plugger/plugins.json\`
-- Volume data: \`~/.plugger/volumes/<plugin>/\``
+- Volume data: \`~/.plugger/volumes/<plugin>/\`
+- Outputs and registries: \`~/.plugger/outputs.json\`, \`~/.plugger/repos.json\`
+- TLS certificate and branding: \`~/.plugger/tls/\`, \`~/.plugger/brand/\``
 },
 "events": {
     title: "Event-Driven Architecture",
@@ -3711,26 +3772,30 @@ Plugger supports event-driven plugins that spawn ephemeral containers in respons
 ### \`POST /api/events/trigger\`
 
 \`\`\`bash
-curl -X POST http://localhost:8800/api/events/trigger \\
+curl -k -X POST https://localhost:8800/api/events/trigger \\
   -H "Authorization: Bearer YOUR_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{"event_type": "workload.create", "resource": {"href": "/orgs/1/workloads/abc"}}'
 \`\`\`
 
+The address is \`https://localhost:8800\` (self-signed certificate, generated by \`plugger init\`; with \`plugger.tls.enabled: false\` the address is \`http://localhost:8800\`).
+
 ### Authentication
 
-Set \`webhookToken\` in config or let plugger auto-generate one at startup.
+Set \`webhookToken\` in config. If it is empty, plugger generates a random token at each start and shows only its first 8 characters, so a sender cannot use it; that token is not passed to containers.
+
+With authentication enabled (\`plugger.auth.enabled: true\`) this endpoint also needs an API key with \`dashboard: true\`: send the API key as the Bearer header and the webhook token as \`?token=\`.
 
 ## Connecting pce-events
 
-In pce-events \`config.yaml\`, add a webhook watcher:
+pce-events runs as a plugin container; \`host.docker.internal\` is the host name Plugger gives containers for itself in \`PLUGGER_URL\`. The \`http://\` URL below needs a dashboard that serves plain HTTP (\`plugger.tls.enabled: false\`). In pce-events \`config.yaml\`, add a webhook watcher:
 
 \`\`\`yaml
 watchers:
   ".*":
     - plugin: PCEWebhook
       extra_data:
-        url: http://plugger-dashboard:8800/api/events/trigger
+        url: http://host.docker.internal:8800/api/events/trigger
         bearer_token: YOUR_PLUGGER_TOKEN
 \`\`\`
 
@@ -3759,7 +3824,7 @@ event = json.loads(os.environ["PLUGGER_EVENT_PAYLOAD"])
 3. Runs to completion, exit code captured
 4. Container removed
 
-Max 5 concurrent containers per event plugin. Works with any webhook source — not just Illumio.`
+Max 5 concurrent containers per event plugin. Works with any webhook source — not just Illumio. An event plugin installed while \`plugger run\` is running receives events only after \`plugger run\` is restarted.`
 }
 };
 
@@ -3811,12 +3876,13 @@ plugger install ai-security-report
 | \`SCAN_INTERVAL\` | \`86400\` | Seconds between scans (minimum 3600) |
 | \`LOOKBACK_DAYS\` | \`7\` | Days of traffic history to analyze |
 | \`MAX_TRAFFIC_RESULTS\` | \`100000\` | Maximum traffic flows to query |
-| \`PROCESS_SAMPLE_SIZE\` | \`50\` | Workloads to sample for process data |
+| \`PROCESS_SAMPLE_SIZE\` | \`50\` | Workloads to sample for process data (collected, but not used in any analysis at present) |
 | \`REPORT_RETENTION\` | \`30\` | Historical reports to keep |
 | \`AI_PROVIDER\` | _(empty)_ | \`anthropic\`, \`openai\`, or \`ollama\` |
 | \`AI_API_KEY\` | _(empty)_ | API key for the LLM provider |
 | \`AI_MODEL\` | _(auto)_ | Model override |
 | \`AI_BASE_URL\` | _(empty)_ | Custom endpoint for Ollama |
+| \`PCE_TLS_SKIP_VERIFY\` | \`true\` | Skip TLS certificate verification for the PCE |
 
 ## Features
 
@@ -3840,7 +3906,7 @@ plugger install ai-security-report
 | GET | \`/healthz\` | Health check |
 | GET | \`/api/report\` | Latest report data |
 | GET | \`/api/report/history\` | Historical report list |
-| GET | \`/api/report/{ts}\` | Specific historical report |
+| GET | \`/api/report/{ts}\` | Specific historical report; \`{ts}\` is a fragment of the report file name, e.g. \`20261224_101112\` |
 | POST | \`/api/scan\` | Trigger immediate scan |
 | GET | \`/api/config\` | Configuration (no secrets) |`
 },
@@ -3868,25 +3934,25 @@ To enable AI-powered analysis, configure one of:
 
 **OpenAI (GPT):** \`AI_PROVIDER=openai\`, \`AI_API_KEY=sk-...\`
 
-**Ollama (local):** \`AI_PROVIDER=ollama\`, \`AI_BASE_URL=http://localhost:11434\`
+**Ollama (local):** \`AI_PROVIDER=ollama\`, \`AI_BASE_URL=http://ollama.example.com:11434\` (the default \`http://localhost:11434\` is the plugin container itself, so set an address reachable from the container)
 
 ## Configuration
 
 | Variable | Default | Description |
 |---|---|---|
-| \`POLL_INTERVAL\` | \`300\` | Seconds between analysis runs |
+| \`POLL_INTERVAL\` | \`3600\` | Seconds between analysis runs |
 | \`LOOKBACK_HOURS\` | \`24\` | Hours of traffic history to analyze |
 | \`MAX_RESULTS\` | \`10000\` | Maximum flows per query |
 | \`AI_PROVIDER\` | _(empty)_ | AI provider: \`anthropic\`, \`openai\`, or \`ollama\` |
 | \`AI_API_KEY\` | _(empty)_ | API key for the AI provider |
 | \`AI_MODEL\` | _(empty)_ | Model name override |
-| \`AI_BASE_URL\` | _(empty)_ | Custom API endpoint (required for Ollama) |
+| \`AI_BASE_URL\` | _(empty)_ | Custom API endpoint. For Ollama the default is \`http://localhost:11434\`, which inside the container is the container itself: set an address reachable from the container |
 
 ## Features
 
 - Identifies blocked and potentially blocked traffic patterns
 - Groups traffic by app|env label pairs for segmentation analysis
-- Detects stale active rules with no matching traffic
+- Flags disabled rulesets, empty rulesets, and disabled rules in active policy
 - Generates PCE-ready rule JSON for intra-app and inter-app flows
 - Three policy tiers: Basic Ringfencing, Application Tiered, High Security
 - Consolidated infrastructure ruleset suggestions (DNS, NTP, LDAP, monitoring)
@@ -3917,7 +3983,7 @@ Illumio policy is written using labels (app, env, role). But when firewall teams
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| \`POLL_INTERVAL\` | \`600\` | Seconds between resolution runs |
+| \`POLL_INTERVAL\` | \`3600\` | Seconds between resolution runs |
 | \`RESOLVE_DRAFT\` | \`false\` | Resolve draft policy instead of active |
 
 ## What It Resolves
@@ -3964,7 +4030,7 @@ plugger install pce-health-monitor
 
 | Variable | Default | Description |
 |---|---|---|
-| \`POLL_INTERVAL\` | \`30\` | Seconds between health checks |
+| \`POLL_INTERVAL\` | \`120\` | Seconds between health checks |
 | \`PCE_TLS_SKIP_VERIFY\` | \`false\` | Skip TLS certificate verification |
 
 ## Features
@@ -3982,7 +4048,7 @@ plugger install pce-health-monitor
     tags: ["monitoring"],
     readme: `# Traffic Reporter
 
-Interactive traffic flow analysis dashboard for Illumio PCE. Queries traffic flows via the Illumio SDK and visualizes policy decisions, top talkers, services, and blocked flows using Chart.js with Sankey diagrams.
+Interactive traffic flow analysis dashboard for Illumio PCE. Queries traffic flows via the Illumio SDK and visualizes policy decisions, top talkers, services, and blocked flows using Chart.js. Sankey link data (source → service → destination) is available in the JSON API.
 
 ## Install
 
@@ -3994,17 +4060,17 @@ plugger install traffic-reporter
 
 | Variable | Default | Description |
 |---|---|---|
-| \`POLL_INTERVAL\` | \`300\` | Seconds between traffic polls |
+| \`POLL_INTERVAL\` | \`3600\` | Seconds between traffic polls |
 | \`LOOKBACK_HOURS\` | \`24\` | Hours of traffic history to query |
 | \`MAX_RESULTS\` | \`10000\` | Maximum flows per query |
 
 ## Features
 
 - Policy decision breakdown (allowed, blocked, potentially blocked, unknown)
-- Sankey diagram showing source → service → destination flow paths
+- Sankey link data (source → service → destination, top 30 links per side) in \`/api/traffic\`; the dashboard does not draw a Sankey chart
 - Top sources, destinations, and services bar charts
 - Blocked flow detail table with connection counts
-- Label-aware grouping by app|env for Sankey nodes
+- Label-aware grouping by app|env for the Sankey link data
 - Auto-refreshing dashboard (every 30 seconds)
 - JSON API at \`/api/traffic\` for programmatic access`
 },
@@ -4026,7 +4092,7 @@ plugger install policy-diff
 
 | Variable | Default | Description |
 |---|---|---|
-| \`POLL_INTERVAL\` | \`300\` | Seconds between policy checks |
+| \`POLL_INTERVAL\` | \`3600\` | Seconds between policy checks |
 
 ## Features
 
@@ -4057,9 +4123,9 @@ plugger install pce-events
 ## Setup
 
 1. Install the plugin
-2. Copy and edit the config: \`cp config.yaml.example ~/.plugger/volumes/pce-events/config/config.yaml\`
-3. Edit with your PCE credentials and output plugin settings
-4. Start: \`plugger start pce-events\`
+2. Start it: \`plugger start pce-events\`. On first start plugger writes \`~/.plugger/volumes/pce-events/config/config.yaml\` from its own PCE connection (stdout output, one catch-all watcher); an existing file is kept
+3. Edit that file to add output plugins and watchers (the PCE connection is already filled in)
+4. Apply: \`plugger restart pce-events\`
 
 ## Configuration
 
@@ -4093,7 +4159,8 @@ Default cron schedule is \`0 */6 * * *\` (every 6 hours).
 
 | Variable | Default | Description |
 |---|---|---|
-| \`DATA_DIR\` | \`/data\` | Directory for report output |
+| \`PCE_TLS_SKIP_VERIFY\` | \`true\` | Skip TLS certificate verification |
+| \`DATA_DIR\` | \`/data\` | Directory for report output inside the container. Not declared in the plugin manifest, so it is not listed in the plugin settings; \`/data\` is the mounted volume |
 
 ## Features
 
@@ -4134,7 +4201,7 @@ plugger install pce-expiry-watch
 
 - **critical**: expires within \`CRITICAL_DAYS\` (default 7), or already expired
 - **warning**: expires within \`WARN_DAYS\` (default 30)
-- Anything further out is logged but not reported.
+- Anything further out is not reported (only the TLS certificate's expiry date is logged on every run).
 
 Routing (which channel each severity goes to) is configured centrally in \`~/.plugger/config.yaml\`. The plugin just publishes.
 
@@ -4174,7 +4241,7 @@ How-to: [PCE expiry monitoring with Slack and Splunk](https://github.com/illumio
     tags: ["operations"],
     readme: `# Stale Workloads
 
-Discovers workloads that are offline, have not sent a heartbeat, or show no traffic activity. Groups results by app|env labels and provides optional cleanup actions (unpair managed workloads, delete unmanaged ones).
+Discovers workloads that are offline, have not sent a heartbeat, or show no traffic activity, and lists all unmanaged workloads. Groups results by app|env labels and provides optional cleanup actions (set a managed workload's VEN to idle, delete unmanaged ones).
 
 ## Install
 
@@ -4186,20 +4253,20 @@ plugger install stale-workloads
 
 | Variable | Default | Description |
 |---|---|---|
-| \`POLL_INTERVAL\` | \`600\` | Seconds between staleness checks |
+| \`POLL_INTERVAL\` | \`3600\` | Seconds between staleness checks |
 | \`STALE_DAYS\` | \`7\` | Days without heartbeat to consider stale |
-| \`OFFLINE_HOURS\` | \`24\` | Hours offline to flag as stale |
+| \`OFFLINE_HOURS\` | \`24\` | Currently informational: shown in the summary, but any workload the PCE reports offline is flagged regardless of how long |
 | \`CHECK_TRAFFIC\` | \`true\` | Also check for zero-traffic workloads |
 | \`TRAFFIC_LOOKBACK_HOURS\` | \`168\` | Traffic lookback window (default 7 days) |
-| \`ENABLE_CLEANUP\` | \`false\` | Enable unpair/delete actions via the dashboard |
+| \`ENABLE_CLEANUP\` | \`false\` | Enable the cleanup actions (set VEN to idle / delete workload) on the dashboard and API |
 
 ## Features
 
-- Detects stale workloads by heartbeat age, offline duration, and traffic absence
+- Detects stale workloads by heartbeat age, offline status, and traffic absence; every unmanaged workload is also listed (reason \`unmanaged\`)
 - Groups stale workloads by app|env labels
-- Breakdown by staleness reason (no heartbeat, offline, no traffic)
+- Breakdown by reason, grouped by the reason's first word: \`offline\`, \`unmanaged\`, and a combined \`no\` bucket (no heartbeat / no traffic)
 - Dashboard with per-workload detail and cleanup buttons
-- Cleanup actions: unpair managed workloads, delete unmanaged workloads
+- Cleanup actions: "Unpair" sets a managed workload's VEN to idle mode (it does not unpair the VEN); "Delete" removes an unmanaged workload from the PCE
 - Cleanup is disabled by default; set \`ENABLE_CLEANUP=true\` to enable`
 },
 "rule-scheduler": {
@@ -4227,7 +4294,7 @@ plugger install rule-scheduler
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| \`CHECK_INTERVAL\` | \`60\` | Seconds between schedule evaluations |
+| \`CHECK_INTERVAL\` | \`120\` | Seconds between schedule evaluations |
 | \`TZ\` | \`UTC\` | Timezone (e.g. \`America/New_York\`, \`Europe/Berlin\`) |
 
 ## Schedule Properties
@@ -4287,7 +4354,7 @@ Without \`PALO_HOST\` configured, the plugin runs in **dry-run mode** — it pol
 |---|---|---|
 | \`PALO_HOST\` | _(empty)_ | PAN-OS firewall/Panorama host (empty = dry-run) |
 | \`PALO_API_KEY\` | _(empty)_ | PAN-OS API key (secret) |
-| \`SYNC_INTERVAL\` | \`300\` | Seconds between sync cycles |
+| \`SYNC_INTERVAL\` | \`3600\` | Seconds between sync cycles |
 | \`TAG_PREFIX\` | \`illumio\` | Prefix for generated PAN-OS tags |
 | \`TAG_FORMAT\` | \`{prefix}-{key}-{value}\` | Tag naming template |
 | \`SYNC_LABELS\` | \`role,app,env,loc\` | Illumio label keys to sync |
@@ -4314,7 +4381,7 @@ Sync BMC Helix/Remedy CMDB configuration items to Illumio labels. Queries CIs vi
 ## Install
 
 \`\`\`bash
-plugger install remedy-cmdb-sync
+plugger install remedy-cmdb-sync --env REMEDY_HOST=remedy.example.com --env REMEDY_USER=YOUR_USER --env REMEDY_PASSWORD=YOUR_PASSWORD
 \`\`\`
 
 ## Modes
@@ -4379,7 +4446,7 @@ Requires LDAP access to an Active Directory domain controller with a service acc
 | Variable | Default | Description |
 |---|---|---|
 | \`LDAP_HOST\` | _(empty)_ | AD domain controller hostname |
-| \`LDAP_PORT\` | \`389\` | LDAP port (389 for LDAP, 636 for LDAPS) |
+| \`LDAP_PORT\` | \`389\` | LDAP port (389 for LDAP; for LDAPS set 636 and \`LDAP_SSL=true\`) |
 | \`LDAP_BIND_DN\` | _(empty)_ | Bind DN for authentication |
 | \`LDAP_BIND_PASSWORD\` | _(empty)_ | Bind password (secret) |
 | \`LDAP_BASE_DN\` | _(empty)_ | Search base DN |
@@ -4416,7 +4483,7 @@ Supports: **Zscaler ZPA**, **Netskope NPA**, **Cloudflare Access**, **Cisco Secu
 ## Install
 
 \`\`\`bash
-plugger install ztna-sync
+plugger install ztna-sync --env ZTNA_PROVIDER=zscaler
 \`\`\`
 
 ## How It Works
@@ -4437,7 +4504,7 @@ plugger install ztna-sync
 | \`SCAN_INTERVAL\` | \`3600\` | Seconds between sync cycles |
 | \`GROUP_BY\` | \`app,env\` | Label keys to group applications by |
 | \`NAMING_PATTERN\` | \`{app}-{env}\` | Template for ZTNA application names |
-| \`PORT_SOURCE\` | \`traffic\` | Port discovery source: \`traffic\` or \`policy\` |
+| \`PORT_SOURCE\` | \`traffic\` | Port discovery source. Only \`traffic\` is implemented; any other value disables port discovery |
 | \`LOOKBACK_HOURS\` | \`168\` | Hours of traffic history for port discovery |
 | \`LABEL_FILTER\` | _(empty)_ | JSON filter for workload selection |
 
@@ -4456,7 +4523,7 @@ plugger install ztna-sync
 - Multi-provider support (Zscaler, Netskope, Cloudflare, Cisco)
 - Analytics mode for safe preview before any sync
 - Configurable label grouping and naming patterns
-- Port discovery from PCE traffic data or policy rules
+- Port discovery from PCE traffic data
 - Label-based filtering to sync only specific apps/environments
 - Idempotent sync — creates new, updates existing (matched by \`illumio-\` prefix)
 - Dashboard with application table, IP/port visibility, sync status
@@ -4468,12 +4535,12 @@ plugger install ztna-sync
     tags: ["operations"],
     readme: `# Workload Isolator
 
-Instant workload quarantine via webhook. Isolate compromised workloads by changing enforcement mode to full (deny all), with automatic rollback and TTL-based auto-release.
+Instant workload quarantine via webhook. Isolate compromised workloads by switching them to full enforcement (anything not allowed by existing rules is blocked), restoring the previous enforcement mode on release, with TTL-based auto-release.
 
 ## Install
 
 \`\`\`bash
-plugger install workload-isolator
+plugger install workload-isolator --env AUTH_TOKEN=YOUR_TOKEN
 \`\`\`
 
 ## API
@@ -4498,12 +4565,13 @@ plugger install workload-isolator
 
 ## Features
 
-- Bearer token authentication on all endpoints
+- Bearer token authentication on the isolate, release and bulk endpoints and on \`/api/isolated\` and \`/api/audit\` (header or \`?token=\`); \`/api/state\`, the dashboard and \`/healthz\` are unauthenticated
 - Dry-run mode (preview without acting)
 - Auto-release TTL (per-request or global default)
 - Bulk isolation with confirmation gate
 - Slack/Teams notifications on isolate/release
-- Full audit trail
+- Audit trail of isolate and release events
+- Isolation records and the audit trail are kept in memory only and are lost when the container restarts
 - Dashboard with quick-isolate form and active isolation list`
 },
 "infoblox-ipam-sync": {
@@ -4519,7 +4587,7 @@ Bi-directional sync between Illumio PCE and Infoblox IPAM/DDI. Maps Illumio labe
 ## Install
 
 \`\`\`bash
-plugger install infoblox-ipam-sync
+plugger install infoblox-ipam-sync --env INFOBLOX_HOST=infoblox.example.com --env INFOBLOX_USER=YOUR_USER --env INFOBLOX_PASSWORD=YOUR_PASSWORD
 \`\`\`
 
 ## Modes
@@ -4528,7 +4596,7 @@ plugger install infoblox-ipam-sync
 |------|-----------|-------------|
 | \`analytics\` (default) | Read-only | Shows matches and what would sync — changes nothing |
 | \`illumio-to-infoblox\` | PCE to Infoblox | Push Illumio labels as extensible attributes on host records |
-| \`infoblox-to-illumio\` | Infoblox to PCE | Pull Infoblox EAs and apply as Illumio workload labels |
+| \`infoblox-to-illumio\` | Infoblox to PCE | Apply Infoblox EAs as workload labels (only when \`REVERSE_MAPPING\` is set) and create/update draft IP Lists (\`infoblox-*\`) from Infoblox networks (\`SYNC_IPLISTS\`, default \`true\`) |
 
 ## Configuration
 
@@ -4554,7 +4622,7 @@ plugger install infoblox-ipam-sync
 | \`role\` | \`IllumioRole\` |
 | \`loc\` | \`IllumioLoc\` |
 
-Override with \`LABEL_MAPPING\` JSON. Reverse mapping available via \`REVERSE_MAPPING\`.
+Override with \`LABEL_MAPPING\` JSON. The reverse direction has no default: \`infoblox-to-illumio\` applies labels only when \`REVERSE_MAPPING\` (JSON, EA name → label key) is set.
 
 ## Features
 
@@ -4604,7 +4672,7 @@ Approval-based policy workflow engine for Illumio PCE. Integrates with Policy Gi
 ## Features
 
 - Multi-stage approval pipelines
-- Slack and Teams notifications for pending approvals
+- Slack, ServiceNow, or generic webhook notifications for pending approvals
 - Audit logging of all approval decisions
 - Configurable approval rules and escalation paths
 - Web dashboard for workflow management
@@ -4634,7 +4702,7 @@ The plugin labels; people write the rules. It never changes policy and never tou
 
 ## Before you probe
 
-**Active probing sends connections to the workloads in scope. Get the approval of whoever owns that network first.** Each probe is a normal TLS, SSH or IKE handshake that is dropped once the server has answered, but it shows up in logs, in the PCE's traffic data (as flows from the Plugger host) and possibly in an IDS.
+**Active probing sends connections to the workloads in scope. Get the approval of whoever owns that network first.** Each probed port receives one or more normal TLS, SSH or IKE handshakes, each dropped once the server has answered; with a \`POLICY\` other than \`none\` the prober tests the post-quantum groups one by one. The handshakes show up in logs, in the PCE's traffic data (as flows from the Plugger host) and possibly in an IDS.
 
 Probing is off until you set \`SCOPE_LABELS\`. With the default configuration the plugin probes nothing and writes nothing.
 
@@ -4656,7 +4724,7 @@ plugger upgrade pqc-scout
 The Plugins page of the Plugger dashboard offers the same as an update button.
 
 - Your settings are kept, and so is everything under \`/data\`: findings, the write log and the run logs.
-- A setting you saved keeps its value, even when a new version changes the default. Saving on the plugin page of the dashboard stores every field, so from then on all values are your own. \`plugger config pqc-scout\` shows for each setting whether it is \`set\` or still \`default\`, and this puts one back on the current default:
+- A setting you saved keeps its value, even when a new version changes the default. Saving on the plugin page of the dashboard stores every field that has a value, so from then on those values are your own. \`plugger config pqc-scout\` shows for each setting whether it is \`set\` or still \`default\`, and this puts one back on the current default:
 
   \`\`\`bash
   plugger config pqc-scout --unset MAX_LABEL_CHANGES --restart
@@ -4696,7 +4764,7 @@ Rules:
 - The label is based on key exchange only, which is what matters for harvest now, decrypt later. The authentication key status is shown in the dashboard.
 - The status belongs to the listener. What clients offered in an uploaded capture is shown in the dashboard and never becomes a label.
 - \`unknown\` never replaces a known value. A workload with no finding keeps whatever label it has.
-- A first label is written at once. A **change** of an existing value is written only after \`STABLE_RUNS\` consecutive runs that saw the workload agree on the new value. Every label change makes the PCE recompute policy, so labels must not flap.
+- A first label is written at once, and so is a known value that replaces \`unknown\`. A **change** from one known value to another is written only after \`STABLE_RUNS\` consecutive runs that saw the workload agree on the new value. Every label change makes the PCE recompute policy, so labels must not flap.
 - A finding stays valid for \`FINDING_TTL_DAYS\` unless a later probe finds the port closed.
 
 ### What falls under each value
@@ -4747,7 +4815,7 @@ PCE credentials come from Plugger and are not listed here.
 | \`PROBE_RATE\` | \`10\` | Maximum probe targets per second |
 | \`PROBE_TIMEOUT\` | \`5\` | Connection timeout per probe, seconds |
 | \`PROBE_WITHOUT_PORT_DATA\` | \`false\` | Also probe the allowlist on workloads that report no listening ports (unmanaged workloads report none) |
-| \`STABLE_RUNS\` | \`2\` | Consecutive agreeing runs before an existing label value changes |
+| \`STABLE_RUNS\` | \`2\` | Consecutive agreeing runs before one known label value replaces another |
 | \`MAX_LABEL_CHANGES\` | \`5000\` | A run that would change more workloads than this writes no label at all. See "The change cap" below |
 | \`POLICY\` | \`general\` | quantum-sniffer policy: \`general\`, \`cnsa2\`, or \`none\` |
 | \`POLL_INTERVAL\` | \`604800\` | Seconds between runs (one week) |
@@ -4762,7 +4830,7 @@ A restart alone does not start a probe run. A run starts when one is due by \`PO
 
 1. Load workloads and labels from the PCE and select those matching \`SCOPE_LABELS\`.
 2. Build the probe list: one \`address:port [hostname]\` line per listening port in the allowlist. IKE ports (500, 4500) count as UDP listeners, everything else as TCP. A workload is probed on its first usable address; two workloads sharing that address are both skipped.
-3. Run quantum-sniffer in probe mode, at most \`PROBE_RATE\` targets per second. A probe the server rejected because of the server name is repeated once without one.
+3. Run quantum-sniffer in probe mode, at most \`PROBE_RATE\` targets per second. A target that was probed with a server name and came back with an error is probed once more without one.
 4. Read the uploaded files. pcap files go through quantum-sniffer replay first.
 5. Normalize every finding to one record shape and match uploaded findings to workloads by IP address, then by exact hostname. A finding that matches no workload, or more than one, is listed as unmatched and never labelled.
 6. Aggregate to one status per workload and compare with the label it carries.
@@ -4954,7 +5022,7 @@ plugger install usage-explorer
 | **Other references** — virtual services, container workload profiles, RBAC permission scopes, label mapping rules, ... (from the PCE's own label usage flags) | ✓ | | | |
 | **Status** — in use / **unused** / draft only / pending delete / missing | ✓ | ✓ | ✓ | ✓ |
 
-Everything links to the PCE console. The **Top Impact** tab ranks objects by workloads + rule references — the ones where a change has the biggest blast radius.
+Everything links to the PCE console. The **Top Impact** tab lists the 15 objects with the most workloads + rule references + enforcement-boundary references — the ones where a change has the biggest blast radius.
 
 ### About rule numbers
 
@@ -4965,6 +5033,8 @@ Illumio rules have no stable human-readable number. The \`#\` shown is the rule'
 An object is unused when this plugin finds no workload, rule, ruleset scope, boundary, label group or pairing profile referencing it **and** the PCE's own usage flags for it are all clear. The PCE's flags win: if the PCE says a label is used by a virtual service, it is not reported as unused even though this plugin does not resolve virtual services in detail. Always confirm in the PCE before deleting anything.
 
 **Draft only** = created in draft, not yet provisioned. **Pending delete** = exists in active policy but has been removed from draft. **Missing** = a rule references an href that is not in the fetched catalog.
+
+With \`INCLUDE_DRAFT=false\` draft policy is not indexed, so every in-use IP list, service and label group is shown as **pending delete**. Ignore that status in this mode.
 
 ## Configuration
 
@@ -4998,7 +5068,7 @@ Publishes a report on the plugger reporting bus (tags \`usage\`, \`hygiene\`) wh
     tags: ["monitoring","policy"],
     readme: `# App Dependency Intel
 
-Not another traffic visualizer. This plugin analyzes application dependencies **beyond** what Illumination shows — blast radius estimation, single-point-of-failure detection, compliance boundary validation, change impact analysis, and resiliency scoring. Interactive D3.js force-directed dependency graph.
+Not another traffic visualizer. This plugin analyzes application dependencies **beyond** what Illumination shows — blast radius estimation, single-point-of-failure detection, circular dependency detection, cross-environment (production / non-production) checks, change impact analysis, infrastructure hub ranking, and resiliency scoring. Interactive D3.js force-directed dependency graph.
 
 ## Install
 
@@ -5010,31 +5080,35 @@ plugger install app-dependency-intel
 
 | Engine | What It Does |
 |--------|-------------|
-| **Blast Radius** | Estimates the downstream impact if a workload or app group goes offline — counts affected consumers, services, and environments |
-| **SPOF Detection** | Finds single points of failure — workloads that are the sole provider of a service consumed by multiple apps |
-| **Compliance Boundaries** | Validates that traffic stays within defined compliance zones (PCI, SOX, HIPAA) — flags cross-boundary flows |
-| **Change Impact** | Predicts which apps and workloads are affected when a policy rule, IP list, or label is modified |
-| **Resiliency Scoring** | Scores each app group 0-100 on redundancy, provider diversity, cross-env dependencies, and SPOF exposure |
-| **Dependency Graph** | Interactive D3.js force-directed graph showing app-to-app and workload-to-workload dependencies with drill-down |
+| **Blast Radius** | For a chosen application (app + env), shows all directly and transitively dependent applications, total affected workloads, and max dependency depth |
+| **SPOF Detection** | Identifies provider applications with at most \`SPOF_THRESHOLD\` workloads (default 1) that two or more other applications depend on, ranked by risk level (critical/high/medium) |
+| **Circular Dependencies** | DFS-based cycle detection across the full dependency graph |
+| **Cross-Environment Compliance** | Flags dependencies between different environments; production-to-non-production dependencies (in either direction) are critical violations, other combinations are warnings |
+| **Change Impact** | Enter hostnames or IPs of systems going into a maintenance window and get the full list of affected applications, workload counts, risk level, and recommended notifications |
+| **Infrastructure Hubs** | Ranks providers by consumer count, flags applications serving \`HUB_THRESHOLD\` or more consumers (default 4), with redundancy assessment based on workload count |
+| **Resiliency Scoring** | 0-100 score per application, computed in the dashboard from SPOF status, circular dependencies, single-workload applications, and a high number of outbound dependencies (not available via the API or the export) |
+| **Dependency Graph** | Interactive D3.js force-directed graph showing consumer/provider relationships between applications, color-coded by environment with drag-and-drop node interaction |
 
 ## Dashboard Tabs
 
-- **Overview** — top-level stats, worst blast-radius apps, lowest resiliency scores
-- **Blast Radius** — per-app impact tree with affected consumer counts
-- **SPOFs** — single-point-of-failure table with severity and consumer list
-- **Compliance** — boundary map with cross-zone violation highlights
-- **Change Impact** — what-if simulator for rule/label changes
-- **Graph** — full D3.js dependency visualization with zoom, filter, and search
+- **Dependency Graph** — force-directed graph with environment color coding (green=prod, blue=dev, yellow=staging, purple=other) and infrastructure hub highlighting
+- **Blast Radius** — interactive calculator with concentric-circle visualization of direct and transitive impact
+- **Resiliency** — SPOF table, circular dependency list, and per-application resiliency scores
+- **Compliance** — cross-environment dependency heatmap and violation table sorted by risk
+- **Change Impact** — multi-target impact planner with risk assessment and notification recommendations
+- **Export** — JSON and CSV download buttons
 
 ## Configuration
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| \`SCAN_INTERVAL\` | \`3600\` | Seconds between analysis runs |
-| \`LOOKBACK_HOURS\` | \`168\` | Hours of traffic history to analyze (default 7 days) |
-| \`MAX_TRAFFIC_RESULTS\` | \`100000\` | Maximum traffic flows to query |
-| \`COMPLIANCE_ZONES\` | \`{}\` | JSON map of zone name to label selector for boundary validation |
-| \`RESILIENCY_WEIGHTS\` | _(built-in)_ | Custom weights for resiliency scoring factors |
+| \`LOOKBACK_DAYS\` | \`30\` | Days of traffic history to analyze for dependencies |
+| \`MAX_FLOWS\` | \`200000\` | Maximum traffic flows to process per scan |
+| \`SCAN_INTERVAL\` | \`3600\` | Seconds between analysis runs (minimum 300) |
+| \`GROUP_BY\` | \`app,env\` | Not used by the plugin at present: applications are always grouped by their app and env labels |
+| \`HUB_THRESHOLD\` | \`4\` | Minimum consumers to flag a provider as an infrastructure hub |
+| \`SPOF_THRESHOLD\` | \`1\` | Maximum provider workloads before SPOF warning triggers |
+| \`PCE_TLS_SKIP_VERIFY\` | \`true\` | Skip TLS certificate verification |
 
 ## API Endpoints
 
@@ -5042,15 +5116,18 @@ plugger install app-dependency-intel
 |--------|------|-------------|
 | GET | \`/\` | Dashboard |
 | GET | \`/healthz\` | Health check |
-| GET | \`/api/analysis\` | Latest full analysis result |
-| GET | \`/api/blast-radius\` | Blast radius data for all apps |
-| GET | \`/api/spofs\` | Detected single points of failure |
-| GET | \`/api/compliance\` | Compliance boundary status |
-| GET | \`/api/impact\` | Change impact predictions |
-| POST | \`/api/impact/simulate\` | What-if simulation for a proposed change |
-| GET | \`/api/resiliency\` | Per-app resiliency scores |
-| GET | \`/api/graph\` | Dependency graph data (D3-ready JSON) |
-| POST | \`/api/scan\` | Trigger immediate analysis |`
+| GET | \`/api/state\` | Full state: dependencies, applications, all analysis results |
+| GET | \`/api/dependencies\` | Raw dependency edge list |
+| GET | \`/api/applications\` | Application node list with inbound/outbound counts |
+| GET | \`/api/spof\` | Single points of failure |
+| GET | \`/api/cycles\` | Circular dependencies |
+| GET | \`/api/cross-env\` | Cross-environment violations |
+| GET | \`/api/infrastructure\` | Infrastructure hubs |
+| GET | \`/api/export/json\` | Download full export as JSON file |
+| GET | \`/api/export/csv\` | Download dependency pairs as CSV file |
+| POST | \`/api/scan\` | Trigger an immediate scan |
+| POST | \`/api/blast-radius\` | Calculate blast radius for a target application; JSON body with \`target\` set to the application key as listed by \`/api/applications\` |
+| POST | \`/api/impact\` | Analyze change impact (\`{"targets": ["hostname1", "10.0.1.50"]}\`) |`
 },
 "ven-fleet-manager": {
     title: "VEN Fleet Manager",
@@ -5077,42 +5154,52 @@ The core feature visualizes your fleet's journey through Illumio enforcement sta
 | **Selective Enforcement** | Enforcing specific rulesets |
 | **Full Enforcement** | All traffic governed by policy |
 
-The pipeline view shows stage counts, movement velocity (workloads/day progressing), and blockers preventing advancement.
+The pipeline view shows workload counts at each stage: Idle (with compatibility sub-states), Visibility Only (with policy readiness), Selective, and Full. The progression table shows the time each workload has spent in its current mode.
 
 ## Compatibility Checks
 
-- Tracks VEN/OS compatibility matrix across the fleet
-- Flags workloads with incompatible VEN versions before upgrades
-- Shows end-of-support VEN versions and recommended upgrade targets
+- Analyzes agent health data to determine which idle workloads pass compatibility checks and are safe to progress (pass, fail, or unknown when there is no result yet)
+- Idle workloads that pass are offered for batch progression to visibility
+- Upgrade readiness compares each VEN version with \`TARGET_VEN_VERSION\`
 
 ## Configuration
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| \`SCAN_INTERVAL\` | \`600\` | Seconds between fleet scans |
-| \`BATCH_SIZE\` | \`500\` | Workloads per batch for progression API calls |
-| \`HEALTH_THRESHOLD\` | \`90\` | Fleet health score threshold for alerts |
+| \`SCAN_INTERVAL\` | \`3600\` | Seconds between fleet scans (minimum 300) |
+| \`OFFLINE_THRESHOLD_HOURS\` | \`24\` | Not used by the plugin at present — offline status is the workload's \`online\` flag from the PCE |
+| \`STALE_HEARTBEAT_HOURS\` | \`48\` | Hours since last heartbeat before flagging as stale |
+| \`TARGET_VEN_VERSION\` | _(auto-detect)_ | Target VEN version for upgrade readiness; empty picks the highest version string in the fleet (string comparison, not numeric — set it explicitly if your versions do not sort that way) |
+| \`PCE_TLS_SKIP_VERIFY\` | \`true\` | Skip TLS certificate verification |
 
 ## Fleet Health Score
 
 Composite 0-100 score based on:
-- **Enforcement coverage** (40%) — percentage of workloads in visibility or higher
-- **Agent health** (25%) — online agents with recent heartbeats
-- **Version currency** (20%) — percentage on latest or N-1 VEN version
-- **Compatibility** (15%) — workloads passing compatibility checks
+- **Online percentage** (30%) — workloads the PCE reports online
+- **Enforcement coverage** (25%) — percentage of workloads not in idle
+- **Version compliance** (20%) — percentage on the target VEN version
+- **Heartbeat freshness** (15%) — heartbeats newer than \`STALE_HEARTBEAT_HOURS\`
+- **Compatibility pass rate** (10%) — idle workloads passing compatibility checks, of those with a result
 
 ## Batch Progression API
 
-Move groups of workloads to the next enforcement stage:
+Move groups of workloads to the next enforcement stage. \`plugger status ven-fleet-manager\` prints the address; the host port is assigned by Docker and can change when the container is recreated.
 
 \`\`\`bash
-# Preview what would be progressed
-curl http://localhost:8080/api/progression/preview?from=idle&to=visibility_only
+# Dry run -- see what would happen
+curl -X POST http://<plugger-host>:<host-port>/api/progress \\
+  -H "Content-Type: application/json" \\
+  -d '{"filter": "idle_compat_pass", "to_mode": "visibility_only", "dry_run": true}'
 
-# Execute batch progression
-curl -X POST http://localhost:8080/api/progression/execute \\
-  -d '{"from": "idle", "to": "visibility_only", "filter": {"app": "ordering"}}'
+# Execute progression
+curl -X POST http://<plugger-host>:<host-port>/api/progress \\
+  -H "Content-Type: application/json" \\
+  -d '{"filter": "idle_compat_pass", "to_mode": "visibility_only", "max_batch": 50}'
 \`\`\`
+
+Available filters: \`idle_compat_pass\`, \`idle_compat_fail\`, \`idle_compat_unknown\` (idle workloads with compat pass **or** unknown, i.e. no known failures), \`idle_all\`, \`visibility_ready\`, \`visibility_all\`. A batch is limited to 50 workloads by default and 200 at most.
+
+Valid progression paths: idle to visibility/selective/full, visibility to selective/full, selective to full.
 
 ## API Endpoints
 
@@ -5120,14 +5207,14 @@ curl -X POST http://localhost:8080/api/progression/execute \\
 |--------|------|-------------|
 | GET | \`/\` | Dashboard |
 | GET | \`/healthz\` | Health check |
-| GET | \`/api/fleet\` | Fleet overview (counts, health score) |
-| GET | \`/api/pipeline\` | Enforcement progression pipeline |
-| GET | \`/api/compatibility\` | Compatibility check results |
-| GET | \`/api/versions\` | VEN version distribution |
-| GET | \`/api/health\` | Agent health summary |
-| GET | \`/api/progression/preview\` | Preview batch progression |
-| POST | \`/api/progression/execute\` | Execute batch progression |
-| POST | \`/api/scan\` | Trigger immediate scan |
+| GET | \`/api/state\` | Full state: fleet data, scan status, error info |
+| GET | \`/api/fleet\` | Fleet summary and enforcement distribution |
+| GET | \`/api/progression\` | Progression pipeline data (idle/visibility sub-states) |
+| GET | \`/api/health\` | Agent health: online/offline, stale heartbeats, errors |
+| GET | \`/api/versions\` | Version distribution, target version, upgrade readiness |
+| GET | \`/api/export/json\` | Download full fleet snapshot as JSON file |
+| POST | \`/api/scan\` | Request a fleet scan; it runs at the next scan cycle (up to \`SCAN_INTERVAL\` seconds later), not immediately |
+| POST | \`/api/progress\` | Batch progression operation (\`"dry_run": true\` previews it) |
 
 ## Key Features
 
@@ -5136,7 +5223,7 @@ curl -X POST http://localhost:8080/api/progression/execute \\
 - Batch progression with preview (dry-run) mode
 - VEN version distribution and upgrade readiness
 - Agent health monitoring (errors, warnings, offline, stale heartbeats)
-- Coverage heatmap by application and environment`
+- Enforcement coverage by application and environment (stacked bar charts)`
 },
 "fortigate-sync": {
     title: "FortiGate Sync",
@@ -5144,76 +5231,84 @@ curl -X POST http://localhost:8080/api/progression/execute \\
     tags: ["integration","firewall"],
     readme: `# FortiGate Sync
 
-Sync Illumio workloads to FortiGate firewalls via RSSO (RADIUS Single Sign-On) auth table updates and/or REST API address object management. Maps Illumio labels to FortiGate user groups and address objects for dynamic firewall policy.
+Sync online Illumio workloads to FortiGate firewalls via RSSO (RADIUS Single Sign-On) auth table updates and/or REST API address object management. Label filters decide which FortiGate group each workload is placed in.
 
 > Based on [illumio-to-fortigate-sync](https://github.com/ruckle-o/illumio-to-fortigate-sync) by **ruckle-o**.
 
 ## Install
 
 \`\`\`bash
-plugger install fortigate-sync
+plugger install fortigate-sync --env FG_HOST=fortigate.example.com --env FG_RSSO_SECRET=your-shared-secret
 \`\`\`
+
+\`FG_HOST\` and \`FG_RSSO_SECRET\` are required at install time.
 
 ## Sync Modes
 
 ### RSSO Mode
 
-Sends RADIUS accounting packets (\`Accounting-Request\`) to the FortiGate RSSO agent. Each workload IP is mapped to a user group derived from its Illumio labels. FortiGate identity-based policies then match traffic by group membership.
+Sends RADIUS accounting packets (\`Accounting-Request\`) to the FortiGate RSSO agent (\`SYNC_MODE=rsso\`). Each workload IP is mapped to a user group derived from its Illumio labels. FortiGate identity-based policies then match traffic by group membership.
 
 **Requires:** FortiGate RSSO agent configured with a matching RADIUS shared secret and listening port.
 
 ### REST API Mode
 
-Creates and maintains address objects and address groups on FortiGate via the \`/api/v2/cmdb/firewall/address\` and \`/api/v2/cmdb/firewall/addrgrp\` REST endpoints. Objects are keyed by Illumio label values (e.g., \`illumio-app-ordering\`).
+Creates and maintains address objects and address groups on FortiGate via the \`/api/v2/cmdb/firewall/address\` and \`/api/v2/cmdb/firewall/addrgrp\` REST endpoints (\`SYNC_MODE=objects\`). Each online workload gets an address object named \`<ADDRESS_PREFIX><hostname>\` (e.g., \`illumio-web01\`); there is one address group per group name, named \`<ADDRESS_PREFIX>grp-<group>\`. Address objects of workloads that are removed or go offline are deleted.
 
-**Requires:** FortiGate REST API key with read/write access to firewall objects.
+**Requires:** \`FG_API_TOKEN\` — a FortiGate REST API token with read/write access to firewall objects.
 
 ### Both
 
-Runs RSSO and REST API sync simultaneously for environments that use both identity-based and address-based policies.
+Runs RSSO and REST API sync simultaneously (\`SYNC_MODE=both\`) for environments that use both identity-based and address-based policies.
 
 ## Label-to-Group Mapping
 
-Configure which Illumio labels map to FortiGate groups via \`LABEL_GROUP_MAP\`. Default mapping uses \`app\` and \`env\` labels:
+Map different Illumio label combinations to different FortiGate groups with \`LABEL_GROUPS\`, a JSON array of label filters:
 
 \`\`\`json
-{"app": "illumio-app-{value}", "env": "illumio-env-{value}"}
+[
+  {"labels": {"env": "prod", "role": "web"}, "group": "ILLUMIO_PROD_WEB"},
+  {"labels": {"env": "prod", "role": "db"}, "group": "ILLUMIO_PROD_DB"},
+  {"labels": {"env": "dev"}, "group": "ILLUMIO_DEV"}
+]
 \`\`\`
 
-A workload with labels \`app=ordering, env=prod\` would be placed into groups \`illumio-app-ordering\` and \`illumio-env-prod\`.
+The first filter whose labels all match decides the group, so each workload is in exactly one group. Workloads not matching any filter go to \`DEFAULT_RSSO_GROUP\` (\`ILLUMIO_WORKLOADS\`). There is no built-in mapping.
 
 ## FortiGate Setup
 
 **For RSSO mode:**
 1. Enable RSSO on FortiGate: \`config user radius\` with \`rsso: enable\`
 2. Configure RADIUS accounting listener on the specified port
-3. Set the shared secret to match \`RSSO_SECRET\`
-4. Create RSSO user groups matching your label mapping
+3. Set the shared secret to match \`FG_RSSO_SECRET\`
+4. Create RSSO user groups named like \`DEFAULT_RSSO_GROUP\` and the group names in \`LABEL_GROUPS\`
 5. Reference those groups in identity-based firewall policies
 
 **For REST API mode:**
 1. Create an API admin user on FortiGate with read/write access to \`firewall.address\` and \`firewall.addrgrp\`
-2. Generate an API key and set it as \`FORTIGATE_API_KEY\`
+2. Generate an API token and set it as \`FG_API_TOKEN\`
 
 ## Configuration
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| \`FORTIGATE_HOST\` | _(required)_ | FortiGate hostname or IP |
-| \`FORTIGATE_API_KEY\` | _(required for REST)_ | FortiGate REST API key |
-| \`FORTIGATE_VDOM\` | \`root\` | FortiGate VDOM |
-| \`SYNC_MODE\` | \`rsso\` | \`rsso\`, \`rest\`, or \`both\` |
-| \`RSSO_SECRET\` | _(required for RSSO)_ | RADIUS shared secret |
-| \`RSSO_PORT\` | \`1813\` | RADIUS accounting port |
-| \`LABEL_GROUP_MAP\` | _(built-in)_ | JSON mapping of Illumio labels to FortiGate groups |
-| \`SCAN_INTERVAL\` | \`300\` | Seconds between sync cycles |
+| \`FG_HOST\` | _(required)_ | FortiGate hostname or IP |
+| \`FG_RSSO_PORT\` | \`1813\` | RADIUS accounting port |
+| \`FG_RSSO_SECRET\` | _(required)_ | RSSO shared secret |
+| \`FG_API_TOKEN\` | _(empty)_ | FortiGate REST API token (for address objects) |
+| \`FG_VDOM\` | \`root\` | FortiGate VDOM |
+| \`SYNC_MODE\` | \`rsso\` | \`rsso\`, \`objects\`, or \`both\` |
+| \`SYNC_INTERVAL\` | \`300\` | Seconds between sync cycles |
+| \`DEFAULT_RSSO_GROUP\` | \`ILLUMIO_WORKLOADS\` | Default RSSO group name |
+| \`LABEL_GROUPS\` | _(empty)_ | JSON: label filter &rarr; group mapping |
+| \`ADDRESS_PREFIX\` | \`illumio-\` | Prefix for REST API address objects |
+| \`PCE_TLS_SKIP_VERIFY\` | \`true\` | Skip TLS certificate verification for the PCE |
 
 ## Features
 
 - Dual sync modes (RSSO auth table + REST API address objects)
-- Configurable label-to-group mapping with template patterns
-- Multi-group support — each workload can belong to multiple groups
-- Dry-run mode without \`FORTIGATE_HOST\` for safe preview
+- Configurable label-filter-to-group mapping (\`LABEL_GROUPS\`)
+- Multiple RSSO groups from one plugin instance — each workload is placed in one group
 - Dashboard with sync status, group distribution, and workload table
 - Credit: based on illumio-to-fortigate-sync by ruckle-o`
 },
@@ -5230,8 +5325,13 @@ Bi-directional sync between VMware vCenter and Illumio PCE. Discovers VMs via py
 ## Install
 
 \`\`\`bash
-plugger install vcenter-sync
+plugger install vcenter-sync \\
+  --env VCENTER_HOST=<vcenter-host> \\
+  --env VCENTER_USER=<vcenter-user> \\
+  --env VCENTER_PASSWORD=<vcenter-password>
 \`\`\`
+
+\`VCENTER_HOST\`, \`VCENTER_USER\` and \`VCENTER_PASSWORD\` are required; the install fails without them.
 
 ## Why
 
@@ -5242,9 +5342,11 @@ VMware is the most common hypervisor in enterprise. Thousands of VMs that may no
 | Mode | Direction | What It Does |
 |------|-----------|-------------|
 | \`analytics\` (default) | Read-only | Discovers VMs, shows tag mapping, previews what would sync |
-| \`vcenter-to-illumio\` | vCenter to PCE | Creates unmanaged workloads + applies labels from tags/folders |
-| \`illumio-to-vcenter\` | PCE to vCenter | Pushes Illumio labels as vCenter tags |
+| \`import\` | vCenter to PCE | Creates unmanaged workloads for unmatched VMs + applies labels from tags/folders, updates labels on matched workloads |
+| \`export\` | PCE to vCenter | Pushes Illumio labels as vCenter tags on matched VMs |
 | \`bidirectional\` | Both | Import + export in one cycle |
+
+Any other \`MODE\` value writes nothing and behaves like \`analytics\`.
 
 ## Configuration
 
@@ -5253,13 +5355,13 @@ VMware is the most common hypervisor in enterprise. Thousands of VMs that may no
 | \`VCENTER_HOST\` | _(required)_ | vCenter Server hostname or IP |
 | \`VCENTER_USER\` | _(required)_ | Username (e.g., \`administrator@vsphere.local\`) |
 | \`VCENTER_PASSWORD\` | _(required)_ | Password |
-| \`VCENTER_SSL_VERIFY\` | \`false\` | Verify vCenter TLS certificate |
-| \`MODE\` | \`analytics\` | \`analytics\`, \`vcenter-to-illumio\`, \`illumio-to-vcenter\`, \`bidirectional\` |
+| \`VCENTER_SSL_VERIFY\` | \`false\` | Not used by the plugin at present — the vCenter TLS certificate is never verified |
+| \`MODE\` | \`analytics\` | \`analytics\`, \`import\`, \`export\`, \`bidirectional\` |
 | \`SYNC_INTERVAL\` | \`3600\` | Seconds between sync cycles |
-| \`TAG_MAPPING\` | _(default)_ | JSON: vCenter tag category to Illumio label key |
-| \`CREATE_UNMANAGED\` | \`true\` | Create unmanaged workloads for VMs without VEN |
+| \`TAG_MAPPING\` | _(default)_ | JSON: vCenter tag category to Illumio label key (replaces the default mapping) |
+| \`CREATE_UNMANAGED\` | \`true\` | Not used by the plugin at present — \`import\` and \`bidirectional\` always create unmanaged workloads for unmatched VMs |
 | \`FOLDER_TO_LABEL\` | \`false\` | Derive labels from VM folder hierarchy |
-| \`VM_FILTER\` | _(empty)_ | Regex filter on VM names |
+| \`VM_FILTER\` | _(empty)_ | Not used by the plugin at present — all VMs are included |
 
 ## Tag-to-Label Mapping
 
@@ -5274,7 +5376,7 @@ Default mapping (vCenter tag category to Illumio label key):
 
 Override with \`TAG_MAPPING\` JSON:
 \`\`\`bash
-TAG_MAPPING=\`{"Business Unit": "app", "Tier": "role", "Site": "loc", "Stage": "env"}\`
+TAG_MAPPING='{"Business Unit": "app", "Tier": "role", "Site": "loc", "Stage": "env"}'
 \`\`\`
 
 ## Folder-to-Label Mapping
@@ -5291,7 +5393,6 @@ When \`FOLDER_TO_LABEL=true\`, derive labels from VM folder path. First folder l
 - Create unmanaged workloads for unmatched VMs
 - Update labels on matched workloads when tags change
 - Push Illumio labels back as vCenter tags
-- VM name regex filter
 - Dashboard with VM inventory, tag mapping, sync results
 - Analytics mode for safe preview before enabling sync`
 },
@@ -5311,7 +5412,7 @@ plugger install network-discovery
 
 ## How It Works
 
-1. **Traffic scanning** — Queries all traffic flows (allowed, blocked, potentially blocked) and extracts endpoints that appear as bare IPs with no associated workload
+1. **Traffic scanning** — Queries all traffic flows (allowed, blocked, potentially blocked, unknown) and extracts endpoints that appear as bare IPs with no associated workload
 2. **Subnet filtering** — Classifies IPs as internal (within configured CIDRs) or external (public, skipped). Default: RFC1918 ranges
 3. **DNS resolution** — Reverse-DNS resolves each internal IP using system DNS, with optional fallback to a configurable DNS server
 4. **Dedup** — Checks against existing PCE workloads by IP to avoid duplicates. Persists state across restarts
@@ -5333,7 +5434,7 @@ plugger install network-discovery
 
 ## Modes
 
-- **dry-run** (default) — Scans traffic, resolves DNS, shows what would be created. No changes to PCE. Safe for initial deployment.
+- **dry-run** (default) — Scans traffic, resolves DNS, shows what would be created. The scan writes nothing to the PCE; the dashboard Create buttons and \`POST /api/create\` still create workloads on demand. Safe for initial deployment.
 - **auto-create** — Automatically creates unmanaged workloads for resolved IPs. Use after validating dry-run results.
 
 ## Hostname Label Rules
@@ -5370,11 +5471,10 @@ Three tabs:
 
 ## Key Features
 
-- DNS caching with configurable TTL (1h positive, 10m negative)
+- DNS caching with fixed TTLs (1h positive, 10m negative)
 - Multi-homed host detection — multiple IPs resolving to the same hostname become one workload
 - Subnet breakdown showing IP distribution across network ranges
 - Persistent state across container restarts (created IPs, DNS cache, scan history)
-- Rate-limited DNS queries to avoid flooding nameservers
 - IPv6 addresses are skipped (PCE workloads are IPv4)
 - Graceful handling of DNS timeouts and resolution failures`
 },
@@ -5419,7 +5519,7 @@ There is no native Rapid7 parser yet. The supported path is the one Illumio's ow
 1. In the InsightVM console open **Reports → Create a report → Export**, choose the **QualysGuard Compatible XML Export** template, scope it to the sites, asset groups or scan you want, and generate it. Over the API: \`POST /api/3/reports\` with \`"format": "qualys-xml"\`, then generate and download the latest output.
 2. Upload the file through the dashboard with **Qualys XML** selected, or drop it into \`/data/imports/\` with \`SCANNER_TYPE=qualys-file\`.
 
-The import is labelled **qualys** in the PCE. The Qualys parser expects severities 1–5; an export carrying a severity outside that range (Rapid7 rates 1–10) imports as zero detections with an "Unknown severity level" warning in the logs — if you hit that, attach a sanitized export to an issue so the parser can learn Rapid7's scale. Rapid7's native XML Export 2.0 is the planned native format.
+The import is labelled **qualys** in the PCE. The Qualys parser expects severities 1–5. Rapid7 rates 1–10; if an export carries a severity outside 1–5, parsing stops at the first such entry: detections before it are still imported, the rest are lost (zero detections if it is the first entry), and the container log shows "XML parsing encountered errors (recovered): Unknown severity level found" — if you hit that, attach a sanitized export to an issue so the parser can learn Rapid7's scale. Rapid7's native XML Export 2.0 is the planned native format.
 
 ### API Pull
 
@@ -5435,42 +5535,44 @@ Connect directly to scanner APIs for automated, scheduled imports:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| \`SCANNER_TYPE\` | (required) | Scanner type: \`nessus-file\`, \`qualys-file\`, \`tenable-sc-csv\`, \`tenable-io-csv\`, \`qualys-api\`, \`tenable-sc-api\`, \`tenable-io-api\` |
+| \`SCANNER_TYPE\` | (empty) | Scanner type: \`nessus-file\`, \`qualys-file\`, \`tenable-sc-csv\`, \`tenable-io-csv\`, \`qualys-api\`, \`tenable-sc-api\`, \`tenable-io-api\`. If empty, waits for manual trigger or file upload |
 | \`SCANNER_HOST\` | (empty) | Scanner API hostname (for API pull modes) |
 | \`SCANNER_USER\` | (empty) | Scanner API username (Qualys API) |
 | \`SCANNER_PASSWORD\` | (empty) | Scanner API password (Qualys API) |
 | \`SCANNER_ACCESS_KEY\` | (empty) | Scanner API access key (Tenable.sc / Tenable.io) |
 | \`SCANNER_SECRET_KEY\` | (empty) | Scanner API secret key (Tenable.sc / Tenable.io) |
 | \`REPORT_NAME\` | \`plugger-vmaps\` | Name for the vulnerability report created in PCE |
-| \`AUTHORITATIVE\` | \`false\` | If true, the report replaces all previous vuln data for matched workloads |
-| \`IMPORT_FILE\` | (empty) | Path to scan file for file-based import (alternative to dashboard upload) |
-| \`POLL_INTERVAL\` | \`0\` | Seconds between automatic API pulls (0 = manual only) |
+| \`AUTHORITATIVE\` | \`true\` | If \`true\`, the report is authoritative and replaces previous data for the same IPs |
+| \`IMPORT_FILE\` | (empty) | Path to scan file inside the container. If empty with a file scanner type, the newest matching file in \`/data/imports/\` is used |
+| \`POLL_INTERVAL\` | \`3600\` | Seconds between automatic import runs (file and API scanner types). For manual imports only, leave \`SCANNER_TYPE\` empty |
+| \`PCE_TLS_SKIP_VERIFY\` | \`true\` | Skip TLS certificate verification for the PCE |
 
 ## How the Pipeline Works
 
 1. **Parse scan** — Reads the scan file or API response and extracts raw vulnerability records
 2. **Extract vulns + detections** — Normalises each finding into a vulnerability definition (CVE ID, title, score, severity) and a detection record (which IP was affected, port, protocol)
-3. **Fetch workloads** — Pulls all managed and unmanaged workloads from the PCE with their interface IP addresses
-4. **Match IPs** — Maps each detection's IP address to a PCE workload. Unmatched IPs are logged and skipped
-5. **Upload vuln definitions** — Creates or updates vulnerability definitions in the PCE in batches of 1000 to stay within API limits
+3. **Upload vuln definitions** — Creates or updates vulnerability definitions in the PCE in batches of 1000 to stay within API limits
+4. **Fetch workloads** — Pulls all managed and unmanaged workloads from the PCE with their interface IP addresses
+5. **Match IPs** — Maps each detection's IP address to a PCE workload. Detections that cannot be matched are dropped
 6. **Upload report with detections** — Creates a vulnerability report linking each detection to its matched workload, making the data visible in Illumination vmaps
 
 ## Dashboard
 
 The plugin dashboard provides:
 
-- **Stats cards** — Total vulnerabilities imported, workloads matched, unmatched IPs, last import timestamp
-- **File upload form** — Drag-and-drop or browse to upload Nessus XML, Qualys XML, or Tenable CSV files directly from the browser
-- **Import trigger** — Button to trigger an immediate API pull (for API-mode configurations)
-- **History** — Table of all past imports with timestamp, scanner type, file name, vulnerability count, workload match count, and status
+- **Stats cards** — Vulns defined, total detections, matched, dropped, IPs scanned
+- **Last import** — Scanner type, status, timestamp, duration, and any errors
+- **File upload form** — Select scanner type, pick a Nessus XML, Qualys XML, or Tenable CSV file, and click "Upload & Import"
+- **Import trigger** — "Import Now" runs the configured scanner, or imports the newest file in \`/data/imports/\`
+- **History** — Rolling list of the last 20 imports with status, scanner type, match rate, and timing
 
 ## API Endpoints
 
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | \`/api/state\` | Current import state: stats, history, configuration |
-| POST | \`/api/import\` | Trigger an API-based import (uses configured scanner credentials) |
-| POST | \`/api/upload\` | Upload a scan file (multipart form, field: \`file\`) |
+| POST | \`/api/import\` | Trigger an import. Optional body: \`{"scanner_type": "...", "import_file": "..."}\`; without it the configured scanner is used, or the newest file in \`/data/imports/\` with its type detected |
+| POST | \`/api/upload?filename=X\` | Upload a scan file. Raw binary body. The file is stored in \`/data/imports/\` |
 
 ## Scanner Type Reference
 
@@ -5488,7 +5590,7 @@ The plugin dashboard provides:
 
 - Batch upload of vulnerability definitions (1000 per batch) for large scan files
 - IP-to-workload matching across all PCE workload interfaces
-- Persistent import history across container restarts
+- Uploaded scan files are kept in \`/data/imports/\`; the import history (last 20 imports) is held in memory and is empty after a restart
 - Support for both one-shot file imports and scheduled API polling
 - Authoritative mode to replace stale vulnerability data on re-import
 - Works with managed and unmanaged workloads`
@@ -5499,7 +5601,7 @@ The plugin dashboard provides:
     tags: ["operations","policy"],
     readme: `# Policy Backup
 
-Scheduled and on-demand backup of all PCE policy objects and workload inventory to timestamped JSON files. Diff any two backups or compare a backup against live policy. Restore selected object types to PCE draft policy with a guarded preview before writing anything.
+Scheduled and on-demand backup of PCE policy objects (active policy) and workload inventory to timestamped JSON files. Diff any two backups or compare a backup against live policy. Restore a backup to PCE draft policy with a guarded preview before writing anything.
 
 ## Install
 
@@ -5513,16 +5615,16 @@ Every backup run captures:
 
 | Object Type | PCE Collection |
 |---|---|
-| Rulesets | Draft + active |
-| IP lists | Draft + active |
-| Label groups | Draft + active |
-| Services | Draft + active |
+| Rulesets | Active policy |
+| IP lists | Active policy |
+| Label groups | Active policy |
+| Services | Active policy |
 | Labels | All |
-| Enforcement boundaries | Draft + active |
+| Enforcement boundaries | Active policy |
 | Pairing profiles | All |
-| Workload inventory | Managed + unmanaged |
+| Workload inventory | Managed + unmanaged (reference only, never restored) |
 
-Backups are written to \`/data/backups/{ISO-timestamp}/\` as individual JSON files, one per object type.
+Backups are written to \`/data/backups/{ISO-timestamp}/\` as individual JSON files, one per object type, plus a \`manifest.json\`.
 
 ## Configuration
 
@@ -5533,27 +5635,28 @@ Backups are written to \`/data/backups/{ISO-timestamp}/\` as individual JSON fil
 | \`GIT_REMOTE\` | (empty) | Git remote URL to push backups to after each run |
 | \`GIT_BRANCH\` | \`main\` | Branch to push to when GIT_REMOTE is set |
 | \`GIT_TOKEN\` | (empty, secret) | Personal access token for authenticated git push |
-| \`REPORT_ON_CHANGE\` | \`true\` | Publish a report via the output bus when a diff detects changes |
+| \`REPORT_ON_CHANGE\` | \`false\` | Publish a report when a scheduled backup detects changes |
+| \`PCE_TLS_SKIP_VERIFY\` | \`true\` | Skip TLS certificate verification for the PCE |
 
 ## Features
 
 - Scheduled backup runs automatically every \`BACKUP_INTERVAL\` seconds
 - On-demand backup triggered from the dashboard or API
 - Retention management: keeps the N most recent snapshots, prunes older ones automatically
-- Diff view: compare any two backup timestamps or a backup against live policy, with field-level change highlighting
+- Diff view: compare any two backup timestamps or a backup against live policy: added / removed / changed objects per type
 - Optional git push: after each backup, commit and push to a remote for off-appliance audit history
-- Guarded restore: preview the exact change set before writing; restore writes to draft only, never provisions, never deletes
-- Change reporting: when \`REPORT_ON_CHANGE=true\`, publishes a report to configured output channels (Slack, email, webhook) whenever a diff detects policy changes
+- Guarded restore: preview the change set before writing; restore writes to draft only (labels and pairing profiles apply at once), never provisions, never deletes
+- Change reporting: when \`REPORT_ON_CHANGE=true\` (off by default), publishes a report to configured output channels (Slack, email, webhook) when a scheduled backup differs from the previous one
 
 ## Restore Safety
 
 The restore flow has two stages:
 
-1. **Preview** — the dashboard shows a diff of exactly what would change in PCE draft policy. No writes happen yet.
-2. **Confirm** — after reviewing, click Confirm Restore to write the selected objects to draft.
+1. **Preview** — the dashboard lists the objects the restore would create or update (the backup compared with the PCE's active policy). No writes happen yet.
+2. **Confirm** — after reviewing, click Confirm restore to draft to write them, in dependency order.
 
 The restore always:
-- Writes to **draft** policy only — never to active
+- Writes to **draft** policy only — never to active. Restore also writes labels and pairing profiles, which have no draft state in the PCE: those changes apply at once
 - Never **deletes** existing objects — creates or updates only
 - Never **provisions** — you must provision through the normal PCE workflow
 
@@ -5566,8 +5669,8 @@ The restore always:
 | GET | \`/api/backups\` | List all backup snapshots |
 | POST | \`/api/backup\` | Trigger an immediate backup |
 | GET | \`/api/diff?a={ts}&b={ts}\` | Diff two snapshots (omit b for live) |
-| POST | \`/api/restore/preview\` | Preview restore change set |
-| POST | \`/api/restore/confirm\` | Write previewed objects to PCE draft |`
+| GET | \`/api/restore/plan?backup={ts}\` | Preview restore change set |
+| POST | \`/api/restore/apply\` | Write the backup to PCE draft. Body: \`{"backup": "{ts}", "confirm": true}\` |`
 },
 "dragos-sync": {
     title: "Dragos Sync",
@@ -5584,8 +5687,13 @@ Dragos passively fingerprints OT/ICS assets — PLCs, HMIs, engineering workstat
 ## Install
 
 \`\`\`bash
-plugger install dragos-sync
+plugger install dragos-sync \\
+  --env DRAGOS_HOST=https://dragos.example.com \\
+  --env DRAGOS_API_ID=<api-id> \\
+  --env DRAGOS_API_SECRET=<api-secret>
 \`\`\`
+
+\`DRAGOS_HOST\`, \`DRAGOS_API_ID\` and \`DRAGOS_API_SECRET\` are required; the install fails without them.
 
 ## How It Works
 
@@ -5593,7 +5701,7 @@ plugger install dragos-sync
 2. **Upserts unmanaged workloads** in the PCE for each asset, made idempotent via \`external_data_set=dragos\` and \`external_data_reference=<asset id>\` — re-syncing updates the existing workload, it never creates a duplicate
 3. **Maps Dragos attributes to Illumio labels** using the table below
 4. **Creates missing label values and custom dimensions on demand** when \`CREATE_LABELS=true\`
-5. **Flags stale assets** — anything previously synced but no longer present in Dragos is reported as stale, never auto-deleted
+5. **Handles stale assets** per \`STALE_ACTION\` — anything previously synced but no longer present in Dragos is reported (default, flag only), labeled \`lifecycle=stale\`, or deleted
 
 ## Label Mapping
 
@@ -5611,15 +5719,19 @@ The mapping is overridable — see [Tuning the Field Map](#tuning-the-field-map)
 
 | Variable | Default | Description |
 |---|---|---|
-| \`DRAGOS_HOST\` | _(required)_ | Dragos SiteStore hostname |
+| \`DRAGOS_HOST\` | _(required)_ | SiteStore base URL, e.g. \`https://dragos.example.com\` |
 | \`DRAGOS_API_VERSION\` | \`v2\` | Dragos API version |
 | \`DRAGOS_API_ID\` | _(required)_ | Dragos API ID |
 | \`DRAGOS_API_SECRET\` | _(required, secret)_ | Dragos API Secret |
+| \`DRAGOS_TLS_SKIP_VERIFY\` | \`true\` | Skip TLS verification for the Dragos SiteStore |
 | \`SYNC_INTERVAL\` | \`3600\` | Seconds between sync cycles |
 | \`CREATE_LABELS\` | \`true\` | Create missing label values and custom dimensions on demand |
 | \`LABEL_MAP\` | _(empty)_ | JSON override for the Dragos attribute &rarr; Illumio label mapping |
+| \`PAGE_SIZE\` | \`500\` | Assets per page when fetching from Dragos |
 | \`DRY_RUN\` | \`false\` | Compute the sync but write nothing to the PCE |
+| \`STALE_ACTION\` | \`report\` | What to do when an asset leaves the leading system: \`report\` (flag only), \`label\` (mark \`lifecycle=stale\`; needs \`CREATE_LABELS=true\` unless the \`lifecycle\` dimension and the \`lifecycle=stale\` label already exist), or \`delete\` (remove the unmanaged workload) |
 | \`DEBUG\` | \`false\` | Dump a raw Dragos asset alongside its computed label mapping |
+| \`PCE_TLS_SKIP_VERIFY\` | \`true\` | Skip TLS verification for the PCE |
 
 ## Tuning the Field Map
 
@@ -5629,7 +5741,7 @@ Dragos asset schemas vary by site and sensor deployment, so the default field ma
 
 - Idempotent upsert via \`external_data_set\`/\`external_data_reference\` — safe to re-run on every sync interval
 - Auto-creates label values and custom dimensions (vendor, criticality) the first time they're seen
-- Stale-asset reporting instead of silent deletion — OT assets that temporarily drop off Dragos don't lose their workload or policy
+- Stale assets are only reported by default, so OT assets that temporarily drop off Dragos don't lose their workload or policy; \`STALE_ACTION\` can label or delete them instead
 - Dashboard with sync stats, a Sync Now button, and a debug view for tuning the field map
 - \`DRY_RUN\` mode to preview label assignments before writing to the PCE`
 },
@@ -5710,8 +5822,10 @@ minimal.
 ## Install
 
 \`\`\`bash
-plugger install meraki-sync
+plugger install meraki-sync --env MERAKI_API_KEY=<meraki-api-key>
 \`\`\`
+
+\`MERAKI_API_KEY\` is required at install time.
 
 ## See also
 
@@ -5788,8 +5902,13 @@ synced SGTs and the host IP-SGT workloads, with a **Sync now** button, and a
 ## Install
 
 \`\`\`bash
-plugger install ise-sync
+plugger install ise-sync \\
+  --env ISE_HOST=<ise-host> \\
+  --env ISE_ERS_USER=<ers-user> \\
+  --env ISE_ERS_PASSWORD=<ers-password>
 \`\`\`
+
+\`ISE_HOST\`, \`ISE_ERS_USER\` and \`ISE_ERS_PASSWORD\` are required; the install fails without them.
 
 ## See also
 
@@ -5831,7 +5950,7 @@ Then open the settings form, enable the collectors you need and point your expor
 | Unmanaged workloads | \`UNMANAGED_ENABLED\`, \`UNMANAGED_DRY_RUN\`, \`UNMANAGED_NETWORKS\`, \`UNMANAGED_MIN_FLOWS\`, create limits per window/day, \`UNMANAGED_LABEL_RULES\` |
 | Alerts | \`SILENT_EXPORTER_MINUTES\` (15) |
 
-Each setting maps to \`FLOWPILOT_<NAME>\`. FlowPilot validates the configuration at start; if it rejects a setting, its error is shown as a red banner on the dashboard and the plugin reports unhealthy.
+Most settings map to \`FLOWPILOT_<NAME>\`. A collector is enabled by passing its port as \`FLOWPILOT_<C>_PORTS\`; \`SILENT_EXPORTER_MINUTES\` is passed as \`FLOWPILOT_STATS_IDLE_WARN_SECONDS\`; text-parser and unmanaged-workload settings are passed only when that feature is enabled. FlowPilot validates the configuration at start; if it rejects a setting, its error is shown as a red banner on the dashboard and the plugin reports unhealthy.
 
 ## Dashboard
 
@@ -5878,8 +5997,10 @@ Nozomi passively discovers OT/ICS/IoT assets — PLCs, RTUs, sensors, cameras, b
 ## Install
 
 \`\`\`bash
-plugger install nozomi-sync
+plugger install nozomi-sync --env NOZOMI_HOST=https://<tenant>.vantage.nozominetworks.io
 \`\`\`
+
+\`NOZOMI_HOST\` is required at install time. Give the credentials for your mode (see Configuration) with further \`--env\` options, or set them afterwards with \`plugger config nozomi-sync KEY=VALUE --restart\`; the sync fails until they are set.
 
 ## How It Works
 
@@ -5893,7 +6014,7 @@ From either source, the plugin then:
 3. **Upserts unmanaged workloads** in the PCE for each asset, made idempotent via \`external_data_set=nozomi\` and \`external_data_reference=<asset id>\` — re-syncing updates the existing workload, it never creates a duplicate
 4. **Maps Nozomi attributes to Illumio labels** using the table below
 5. **Creates missing label values and custom dimensions on demand** when \`CREATE_LABELS=true\`
-6. **Flags stale assets** — anything previously synced but no longer present in Nozomi is reported as stale, never auto-deleted
+6. **Handles stale assets** per \`STALE_ACTION\` — anything previously synced but no longer present in Nozomi is reported (default, flag only), labeled \`lifecycle=stale\`, or deleted
 
 ## Label Mapping
 
@@ -5911,17 +6032,21 @@ The mapping is overridable — see [Tuning the Field Map](#tuning-the-field-map)
 
 | Variable | Default | Description |
 |---|---|---|
-| \`NOZOMI_MODE\` | _(required)_ | \`vantage\` or \`guardian\` |
-| \`NOZOMI_HOST\` | _(required)_ | Nozomi Vantage or Guardian/CMC hostname |
+| \`NOZOMI_MODE\` | \`vantage\` | \`vantage\` or \`guardian\` |
+| \`NOZOMI_HOST\` | _(required)_ | Base URL of the Nozomi endpoint (Vantage: \`https://<tenant>.vantage.nozominetworks.io\`, Guardian/CMC: \`https://<guardian-host>\`) |
 | \`NOZOMI_KEY_NAME\` | _(required for vantage)_ | Vantage API key name |
 | \`NOZOMI_KEY_TOKEN\` | _(required for vantage, secret)_ | Vantage API key token |
 | \`NOZOMI_USERNAME\` | _(required for guardian)_ | Guardian/CMC username |
 | \`NOZOMI_PASSWORD\` | _(required for guardian, secret)_ | Guardian/CMC password |
+| \`NOZOMI_TLS_SKIP_VERIFY\` | \`true\` | Skip TLS verification for Nozomi |
 | \`SYNC_INTERVAL\` | \`3600\` | Seconds between sync cycles |
 | \`CREATE_LABELS\` | \`true\` | Create missing label values and custom dimensions on demand |
 | \`LABEL_MAP\` | _(empty)_ | JSON override for the Nozomi attribute &rarr; Illumio label mapping |
+| \`PAGE_SIZE\` | \`500\` | Vantage page size |
 | \`DRY_RUN\` | \`false\` | Compute the sync but write nothing to the PCE |
+| \`STALE_ACTION\` | \`report\` | What to do when an asset leaves the leading system: \`report\` (flag only), \`label\` (mark \`lifecycle=stale\`; needs \`CREATE_LABELS=true\` unless the \`lifecycle\` dimension and the \`lifecycle=stale\` label already exist), or \`delete\` (remove the unmanaged workload) |
 | \`DEBUG\` | \`false\` | Dump a raw Nozomi asset alongside its computed label mapping |
+| \`PCE_TLS_SKIP_VERIFY\` | \`true\` | Skip TLS verification for the PCE |
 
 ## Tuning the Field Map
 
@@ -5933,7 +6058,7 @@ Nozomi asset schemas vary by product (Vantage vs. Guardian), version, and sensor
 - Idempotent upsert via \`external_data_set\`/\`external_data_reference\` — safe to re-run on every sync interval
 - Auto-creates label values and custom dimensions (vendor, criticality) the first time they're seen
 - Defensive, version-tolerant field extraction with a \`LABEL_MAP\` override for environments that deviate from the default schema
-- Stale-asset reporting instead of silent deletion — OT/IoT assets that temporarily drop off Nozomi don't lose their workload or policy
+- Stale assets are only reported by default, so OT/IoT assets that temporarily drop off Nozomi don't lose their workload or policy; \`STALE_ACTION\` can label or delete them instead
 - Dashboard with sync stats, a Sync Now button, and a debug view for tuning the field map
 - \`DRY_RUN\` mode to preview label assignments before writing to the PCE`
 }

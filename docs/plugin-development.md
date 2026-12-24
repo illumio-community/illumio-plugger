@@ -18,6 +18,8 @@ plugger install plugin.yaml
 plugger start my-plugin
 ```
 
+`plugger start` runs the container once. Scheduling (cron, event), health checks and crash restarts are done by the orchestrator: `plugger run`. A plugin installed while `plugger run` is running is not scheduled or supervised until `plugger run` is restarted.
+
 ## Plugin Structure
 
 Every plugin has two configuration files:
@@ -31,9 +33,15 @@ apiVersion: plugger/v1
 name: my-plugin
 version: 1.0.0
 image: my-plugin:latest
+access: readonly              # readonly (default) | readwrite (the plugin writes to the PCE)
 
 schedule:
   mode: daemon                # daemon | cron | event
+  # cron: "0 */6 * * *"       # required for mode: cron
+
+# events:                     # required for mode: event
+#   types:
+#     - workload.create
 
 env:
   - name: MY_SETTING
@@ -84,6 +92,7 @@ volumes:
 
 info:
   title: My Plugin
+  version: "1.0.0"            # required by .github/scripts/validate-manifests.py for plugins in this repo
   description: What the plugin does
   author: Your Name
   license: Apache-2.0
@@ -99,7 +108,7 @@ healthcheck:
 
 ### Daemon Plugin (24/7)
 
-Runs continuously. Auto-restarted by plugger on crash with exponential backoff.
+Runs continuously. Under `plugger run`, a container that exits is restarted with backoff (1s, 2s, 4s, 8s, 16s). The failure counter returns to zero 30 seconds after each successful restart, so a plugin that starts and then crashes keeps being retried. Plugger gives up (the plugin is marked errored and waits for a manual start) only when the container cannot be started more than 5 times in a row.
 
 **Use for:** monitoring, web UIs, continuous polling, long-running services
 
@@ -144,15 +153,17 @@ events:
 ## Integrating an External System
 
 A common plugin shape is a bridge between a third-party vendor API and the Illumio PCE — pulling an
-asset inventory *in* (as unmanaged workloads) or pushing PCE data *out*. The repo's integration
-plugins (`meraki-sync`, `nozomi-sync`, `fortigate-sync`, `infoblox-ipam-sync`) are all **daemon**
+asset inventory *in* (as unmanaged workloads) or pushing PCE data *out*. The repo's newer integration
+plugins (`meraki-sync`, `nozomi-sync`, `ise-sync`, `dragos-sync`) are all **daemon**
 plugins written in Python on the `plugger_sdk`.
 
 **Mode:** default an ongoing sync to `daemon` + `plugger_sdk` — you get a dashboard, `/healthz`, and
 an on-demand trigger for free. Use `cron` only for a periodic one-shot report (e.g.
 `pce-expiry-watch`).
 
-**Daemon skeleton** (`plugger_sdk`, vendored as `plugger_sdk.py` next to `main.py`):
+**Daemon skeleton** (`plugger_sdk`: copy `plugin-templates/plugger_sdk.py` next to `main.py` and
+`COPY` it in the Dockerfile; `plugger create` does not generate it. Do not copy it from another
+plugin: most of those copies are older and lack `app.max_body_bytes`):
 
 ```python
 from plugger_sdk import Plugin
@@ -200,8 +211,8 @@ store it under a sanitized name, never execute it (see `pqc-scout`).
 - Credentials are `secret: true` env vars (reference the names, never the values).
 - Prefer the vendor's official SDK — it handles pagination and rate-limit/429 backoff. `meraki-sync`
   uses the `meraki` SDK with `total_pages="all"`.
-- Otherwise paginate yourself and honor `429`/`Retry-After`, set timeouts, and re-auth on `401`
-  once (`nozomi-sync`).
+- Otherwise paginate yourself, honor `429`/`Retry-After`, set timeouts, and re-auth on `401`
+  once (`nozomi-sync` shows the page loop, the timeouts and the `401` re-auth).
 - Tolerate one bad sub-resource (log a warning, keep going) rather than aborting the whole sync.
 
 **Idempotent sync into the PCE** (`meraki-sync` is the worked example):
@@ -221,11 +232,13 @@ dashboard, and report before anything is written.
 configurable; don't over-map in v1 (`nozomi-sync` shows a configurable `LABEL_MAP`).
 
 **Reporting:** publish results with `app.report(title, body, severity, tags, data)`; plugger routes
-them to Slack/email/webhook centrally.
+them to Slack/email/webhook centrally. With TLS enabled, report publishing from plugins and
+`plugger output test` do not work, because both use plain HTTP. Set `plugger.tls.enabled: false` if
+you use the reporting framework.
 
 ## Environment Variables
 
-Every plugin container receives these from the global config:
+Every plugin container receives these:
 
 | Variable | Description |
 |----------|-------------|
@@ -234,13 +247,20 @@ Every plugin container receives these from the global config:
 | `PCE_ORG_ID` | Organization ID |
 | `PCE_API_KEY` | PCE API key |
 | `PCE_API_SECRET` | PCE API secret |
-| `PCE_TLS_SKIP_VERIFY` | `"true"` (default) skips PCE certificate verification, `"false"` enforces it. Plugins must read it — never hardcode `verify=False` (issue #58); the SDK and the Python template handle it |
+| `PLUGGER_PLUGIN_NAME` | Name of the plugin |
+| `PLUGGER_URL` | `http://host.docker.internal:8800`, the address plugins publish reports to |
+| `PLUGGER_WEBHOOK_TOKEN` | Only when `plugger.webhookToken` is set in `config.yaml` |
+| `PYTHONUNBUFFERED` | `1`, so Python log output is not buffered |
 
-Plus any variables from `plugin.yaml` env section and `metadata.yaml` config section. User overrides (set via `--env` or dashboard config UI) take highest priority.
+`PCE_TLS_SKIP_VERIFY` is not injected: a plugin gets it only if its own `plugin.yaml` env or `metadata.yaml` config declares it with a default (`"true"` skips PCE certificate verification, `"false"` enforces it). Plugins must read it — never hardcode `verify=False` (issue #58). `plugger_sdk` reads it; the `plugger create -t python` template hardcodes `verify=False`.
+
+Plus any variables from `plugin.yaml` env section and `metadata.yaml` config section. User overrides (set via `--env` at install, `plugger config`, or the dashboard config UI) take highest priority. Event-mode containers get only the `plugin.yaml` env defaults and the overrides: `metadata.yaml` config defaults, ports and volumes are not applied to them.
 
 For event plugins: `PLUGGER_EVENT_PAYLOAD` contains the triggering event as JSON.
 
 ## Templates
+
+The shell, Python and JavaScript templates pick daemon, cron or event behaviour from a `PLUGIN_MODE` env var (default `daemon`). Plugger does not set it: when you change `schedule.mode`, add `PLUGIN_MODE` with `default: "cron"` (or `"event"`) to `env` in `plugin.yaml`.
 
 ### Go Template
 
@@ -278,7 +298,7 @@ from illumio import PolicyComputeEngine
 
 pce = PolicyComputeEngine(url=os.environ["PCE_HOST"], port=os.environ["PCE_PORT"])
 pce.set_credentials(username=os.environ["PCE_API_KEY"], password=os.environ["PCE_API_SECRET"])
-pce.set_tls_settings(verify=False)
+pce.set_tls_settings(verify=os.environ.get("PCE_TLS_SKIP_VERIFY", "true").lower() != "true")
 
 workloads = pce.workloads.get()
 labels = pce.labels.get()
@@ -319,6 +339,7 @@ COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 RUN useradd -m -u 1000 plugin
 COPY main.py /app/main.py
+COPY plugin.yaml /.plugger/plugin.yaml
 COPY .plugger/metadata.yaml /.plugger/metadata.yaml
 USER plugin
 WORKDIR /app
@@ -327,10 +348,10 @@ ENTRYPOINT ["python3", "main.py"]
 ```
 
 Key points:
-- Copy `/.plugger/metadata.yaml` so plugger can discover it
+- Copy both `plugin.yaml` and `.plugger/metadata.yaml` into `/.plugger/`: `plugger install <image>` and registry installs read the manifest from the image, and plugger discovers the metadata there
 - Run as non-root user
 - `EXPOSE` the ports declared in metadata
-- No `CMD` — use `ENTRYPOINT`
+- `ENTRYPOINT` or `CMD` both work
 
 ## Health Checks
 
@@ -355,7 +376,7 @@ http.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 })
 ```
 
-Plugger polls this endpoint and auto-restarts the plugin after consecutive failures.
+Under `plugger run`, plugger polls this endpoint and restarts the container after `retries` (default 3) failed checks in a row. The health port must also be listed under `ports` in `metadata.yaml`: a port that is not published on the host is not checked.
 
 ## Web UI via Reverse Proxy
 
@@ -364,12 +385,13 @@ If your plugin serves a web UI, declare the port in metadata:
 ```yaml
 ports:
   - port: 8080
+    protocol: tcp
     type: ui
     name: dashboard
     path: /
 ```
 
-The UI is then accessible at `http://plugger:8800/plugins/{name}/ui/` through the dashboard's reverse proxy. Plugger handles URL rewriting so absolute links work correctly.
+The UI is then accessible at `https://localhost:8800/plugins/{name}/ui/` through the dashboard's reverse proxy (self-signed certificate, generated by `plugger init`; with `plugger.tls.enabled: false` the address is `http://localhost:8800`; see [Dashboard TLS](installation.md#dashboard-tls)). Plugger handles URL rewriting so absolute links work correctly.
 
 ## Claude Code Integration
 

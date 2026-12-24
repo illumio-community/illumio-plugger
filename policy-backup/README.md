@@ -23,7 +23,8 @@ JSON file per object type plus a `manifest.json`:
 - **Guarded restore** — preview the change set, confirm explicitly, then write
   to **draft** policy only (creates missing, updates changed, in dependency
   order). It **never deletes and never provisions** — you review and provision
-  in the PCE console.
+  in the PCE console. Restore also writes labels and pairing profiles, which
+  have no draft state in the PCE: those changes apply at once.
 
 ## Configuration
 
@@ -35,12 +36,14 @@ JSON file per object type plus a `manifest.json`:
 | `GIT_BRANCH` | `main` | Branch to push to |
 | `GIT_TOKEN` | _(none)_ | Token for HTTPS git push (secret) |
 | `REPORT_ON_CHANGE` | `false` | Publish a report when a scheduled backup detects changes |
+| `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS certificate verification for the PCE |
 
 PCE credentials are injected by plugger.
 
-## Notes / limits (v0.1.0, preview)
+## Notes / limits (preview)
 
-- Restore is best-effort and draft-only. Objects whose referenced dependencies
+- Restore is best-effort and, except for labels and pairing profiles,
+  draft-only. Objects whose referenced dependencies
   were also deleted may fail to recreate (reported per-object); restore the
   dependencies first or recreate manually.
 - Very large workload inventories may exceed the single-request fetch; async

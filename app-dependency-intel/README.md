@@ -17,7 +17,7 @@ plugger install app-dependency-intel
 | `LOOKBACK_DAYS` | `30` | Days of traffic history to analyze for dependencies |
 | `MAX_FLOWS` | `200000` | Maximum traffic flows to process per scan |
 | `SCAN_INTERVAL` | `3600` | Seconds between analysis runs (minimum 300) |
-| `GROUP_BY` | `app,env` | Label keys for application grouping (comma-separated) |
+| `GROUP_BY` | `app,env` | Label keys for application grouping (comma-separated). Not used by the plugin at present: applications are always grouped by `app\|env` |
 | `HUB_THRESHOLD` | `4` | Minimum consumers to flag a provider as an infrastructure hub |
 | `SPOF_THRESHOLD` | `1` | Maximum provider workloads before SPOF warning triggers |
 | `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS certificate verification |
@@ -31,7 +31,7 @@ plugger install app-dependency-intel
 - **Cross-environment compliance** -- Flags production-to-non-production dependencies as critical violations, with environment heatmap matrix showing connection volumes
 - **Change impact planner** -- Enter hostnames or IPs of systems going into a maintenance window and get the full list of affected applications, workload counts, risk level, and recommended notifications
 - **Infrastructure hub analysis** -- Ranks providers by consumer count, flags applications serving 4+ consumers, with redundancy assessment based on workload count
-- **Application resiliency scores** -- 0-100 score per application factoring in SPOF status, circular dependencies, workload count, and dependency depth
+- **Application resiliency scores** -- 0-100 score per application, computed in the dashboard from SPOF status, circular dependencies, single-workload applications, and a high number of outbound dependencies (not available via the API or the export)
 - **Data export** -- Full JSON export with all dependency data and analysis results, plus CSV export of dependency pairs for spreadsheet analysis
 
 ## API Endpoints
@@ -68,5 +68,5 @@ plugger install app-dependency-intel
 2. Queries traffic flows for the configured lookback period using the Illumio SDK async traffic API
 3. Groups flows by consumer `app|env` to provider `app|env` pairs, aggregating services and connection volumes
 4. Builds an application dependency graph with inbound/outbound edges
-5. Runs five analysis engines: SPOF detection, cycle detection, cross-environment compliance, infrastructure hub identification, and resiliency scoring
+5. Runs four analysis engines: SPOF detection, cycle detection, cross-environment compliance, and infrastructure hub identification (resiliency scores are computed in the dashboard)
 6. Serves results via an interactive dashboard and REST API

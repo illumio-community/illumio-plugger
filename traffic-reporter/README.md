@@ -26,7 +26,8 @@ On a schedule, `traffic-reporter`:
    - **Top sources** and **top destinations** (by hostname, falling back to IP)
    - **Top services** (`port/proto`)
    - **Policy decision counts** (allowed vs. blocked vs. potentially blocked vs. unknown)
-   - A **blocked / potentially blocked flow table** (top 50 by connection count)
+   - A **blocked / potentially blocked flow table** (top 50 by connection
+     count in `/api/traffic`; the dashboard table shows the top 30)
    - **Sankey link data** (`source → service → destination`, grouped by the
      workload's `app|env` labels where available, falling back to hostname)
 3. Applies any configured **squelch rules** to drop noisy/expected flows (e.g.
@@ -105,10 +106,11 @@ Example `SQUELCH_RULES` value (DNS noise, a monitoring subnet, and hiding all
 ]
 ```
 
-Rules loaded via `SQUELCH_RULES` are enabled by default. A malformed
-`SQUELCH_RULES` value (bad JSON, invalid CIDR/regex) logs a warning at
-startup and is skipped in its entirety — the plugin still starts with zero
-squelch rules rather than failing.
+Rules loaded via `SQUELCH_RULES` are enabled by default. A `SQUELCH_RULES`
+value that is not valid JSON logs a warning at startup and loads no rules.
+An invalid CIDR or regex in one rule logs the same warning and stops loading
+at that rule: the rules before it are kept, that rule and all after it are
+dropped. The plugin starts in either case rather than failing.
 
 ## How it works
 
@@ -121,8 +123,9 @@ squelch rules rather than failing.
   (falling back to raw IP), and derives the service as `port/proto`.
 - For Sankey grouping, resolves each endpoint's `app`/`env` labels via label
   HREF lookups (`app|env`, or whichever of the two is present) — this groups
-  the Sankey diagram by application/environment rather than by every
-  individual host.
+  the `sankey_links` data in `/api/traffic` by application/environment rather
+  than by every individual host. The dashboard does not draw a Sankey
+  diagram; the link data is available through the API only.
 - Squelch rules are evaluated per-flow before any counter is incremented;
   squelched flows are counted and reported (`squelched`, `visible_flows`) but
   excluded from all other aggregates.
@@ -137,7 +140,7 @@ squelch rules rather than failing.
 
 ### Dashboard
 
-Open the plugin's UI port (proxied through the plugger dashboard) to see:
+Open the plugin from the Plugger dashboard (Open UI) to see:
 
 - Stat tiles: total flows, allowed, blocked, block rate %, and (if any flows
   are squelched) a squelched-count tile
@@ -146,7 +149,10 @@ Open the plugin's UI port (proxied through the plugger dashboard) to see:
 - Blocked / Potentially Blocked Flows table (source, destination, service,
   decision, connection count)
 - Squelch Rules panel — view active/inactive rules, add a new rule via a form
-  (service/IP/subnet/hostname/decision), toggle a rule on/off, or remove it
+  (service/IP/subnet/hostname/decision), toggle a rule on/off, or remove it.
+  The panel lists the rules as of the last completed poll, so a rule you
+  add, toggle or remove shows up there after the next poll;
+  `GET /api/squelch` returns the current list at once.
 
 The dashboard auto-refreshes every 30 seconds by polling `/api/traffic`.
 
@@ -172,10 +178,10 @@ are not persisted across a plugin restart.
 |---------|--------------------|
 | Dashboard shows 0 flows | No traffic in the `LOOKBACK_HOURS` window, or the API credential lacks Explorer/traffic read permission on the PCE |
 | `total_flows` high but charts look sparse | Check `squelched` / `visible_flows` in `/api/traffic` — a broad squelch rule (e.g. a wide subnet or `decision: allowed`) may be hiding most traffic |
-| A squelch rule doesn't seem to apply | `service` rules match on exact port + optional proto; `ip`/`hostname` rules require the flow's *resolved* name (hostname if known, else IP) to match — check `/api/traffic`'s `top_sources`/`top_destinations` for the exact string being matched against |
-| `Failed to parse SQUELCH_RULES` in logs | The `SQUELCH_RULES` env var isn't valid JSON, or a `subnet` rule has an invalid CIDR / a `hostname` rule has an invalid regex — the whole list is dropped in that case, not just the bad rule |
+| A squelch rule doesn't seem to apply | `service` rules match on exact port + optional proto; `ip` rules match the flow's *resolved* name (hostname if known, else IP) or the raw src/dst IP exactly; `hostname` rules match the resolved name only — check `/api/traffic`'s `top_sources`/`top_destinations` for the exact string being matched against |
+| `Failed to parse SQUELCH_RULES` in logs | The `SQUELCH_RULES` env var isn't valid JSON, or a `subnet` rule has an invalid CIDR / a `hostname` rule has an invalid regex — invalid JSON drops the whole list; an invalid CIDR/regex drops that rule and every rule after it |
 | Poll takes a long time / times out on large environments | Lower `MAX_RESULTS` or `LOOKBACK_HOURS`, or increase `POLL_INTERVAL` so polls don't overlap |
-| Sankey grouping shows raw hostnames instead of `app|env` | Workload has no `app`/`env` labels assigned, or the label HREF couldn't be resolved — grouping falls back to hostname/IP in that case |
+| `sankey_links` in `/api/traffic` shows raw hostnames instead of `app|env` | Workload has no `app`/`env` labels assigned, or the label HREF couldn't be resolved — grouping falls back to hostname/IP in that case |
 
 ## Notes / limitations
 

@@ -2,12 +2,12 @@ Build an Illumio Plugger plugin from a user description.
 
 Ask the user what the plugin should do if not already clear from context. Then:
 
-1. Ask whether they want a Go or shell plugin (recommend Go for anything with a UI or complex logic, shell for simple periodic scripts).
+1. Ask which template they want: python (most existing plugins, the default for integrations), go, javascript, or shell (simple periodic scripts).
 
-2. Run `plugger create <name> -t <go|shell>` to scaffold the project.
+2. Run `plugger create <name> -t <python|go|javascript|shell>` to scaffold the project. For a Python daemon on the SDK, copy `plugin-templates/plugger_sdk.py` next to `main.py` and `COPY` it in the Dockerfile (`plugger create` does not generate it).
 
 3. Edit the generated files based on what the plugin needs to do:
-   - **main.go or entrypoint.sh**: Implement the actual plugin logic — PCE API calls, data processing, etc.
+   - **main.py, main.go, main.js or entrypoint.sh**: Implement the actual plugin logic — PCE API calls, data processing, etc.
    - **plugin.yaml**: Set the correct schedule mode (daemon/cron/event), env vars, resource limits.
    - **.plugger/metadata.yaml**: Declare any ports, config requirements, volumes, and plugin info.
    - **Dockerfile**: Add any extra dependencies the plugin needs.
@@ -35,8 +35,8 @@ Always write clean, production-quality code. Include error handling, structured 
 ## Integrating an external system (third-party API ↔ PCE)
 
 Many plugins bridge a vendor's API and the Illumio PCE — pull an inventory in, or push PCE
-data out. The repo's integration plugins (`meraki-sync`, `nozomi-sync`, `fortigate-sync`,
-`infoblox-ipam-sync`) are all **daemon + Python**, built on the `plugger_sdk`. Follow these
+data out. The repo's newer integration plugins (`meraki-sync`, `nozomi-sync`, `ise-sync`,
+`dragos-sync`) are all **daemon + Python**, built on the `plugger_sdk`. Follow these
 patterns; name the exemplar you're copying.
 
 ### 1. Mode choice
@@ -113,7 +113,7 @@ re-runs upsert instead of duplicate:
 
 Any plugin that writes to the PCE must default `DRY_RUN=true`. In dry-run, compute and surface the
 plan (would-create / would-update counts, sample rows) in the logs, dashboard, and report, but
-write nothing. Operators set `DRY_RUN=false` to apply. Both `meraki-sync` and `nozomi-sync` do this;
+write nothing. Operators set `DRY_RUN=false` to apply. `meraki-sync` and `ise-sync` do this;
 show the mode as a badge on the dashboard.
 
 ### 6. Label mapping — keep it simple

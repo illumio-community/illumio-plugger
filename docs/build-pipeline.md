@@ -8,27 +8,40 @@ How plugins are built, versioned, and released across the Plugger ecosystem.
 Developer                    GitHub Actions                   GHCR
 ────────                    ──────────────                   ────
                                                              
-  git push main ──────────▶ build.yml triggers               
-                            │                                
-                            ├─ docker job (15 plugins)       
-                            │  matrix: parallel builds       
-                            │  buildx: amd64 + arm64         
+  git push main ──────────▶ plugins.yaml triggers
+                            │
+                            ├─ discover job
+                            │  every dir with plugin.yaml
+                            │  + Dockerfile whose
+                            │  :{version} tag is not on GHCR
+                            │
+                            ├─ build job (one per plugin)
+                            │  buildx: amd64 + arm64
                             │  push to GHCR ─────────────▶  ghcr.io/illumio-community/
+                            │                                  plugger-{name}:{version}
                             │                                  plugger-{name}:latest
-                            │                                
-                            ├─ cli job (4 platforms)          
-                            │  go build: linux/darwin         
-                            │  × amd64/arm64                 
-                            │  upload artifacts              
-                            │                                
-  git tag v0.3.0 ─────────▶ all above + release job          
-                            │  create GitHub Release         
-                            │  attach CLI binaries           
-                            │  tag images: 0.3.0, 0.3       
-                            │                                
-  push to docs/portal/ ───▶ pages.yml triggers               
-                            │  deploy to GitHub Pages        
+                            │
+                          ▶ build.yml triggers
+                            │  cli job (5 platforms)
+                            │  GoReleaser snapshot
+                            │  upload artifacts
+                            │
+                          ▶ build.yaml triggers
+                            │  make build, make test
+                            │  plugin pytest suites
+                            │
+  git tag v0.3.0 ─────────▶ build.yml only (cli job)
+                            │  GoReleaser release
+                            │  create GitHub Release
+                            │  binaries, deb/rpm, cask
+                            │  (no plugin images)
+                            │
+  push to docs/portal/ ───▶ pages.yml triggers
+                            │  deploy to GitHub Pages
 ```
+
+The repository has 34 plugins. 32 are built here; `policy-gitops` and
+`policy-workflow` are built in their own repository (see below).
 
 ## Versioning
 
@@ -46,29 +59,28 @@ Developer                    GitHub Actions                   GHCR
 
 | Location | What it controls | Updated by |
 |----------|-----------------|------------|
-| `{plugin}/plugin.yaml` → `version:` | Version shown at install time | Developer (manual) |
-| `{plugin}/.plugger/metadata.yaml` → `info.version:` | Version baked into Docker image | Dockerfile `ARG VERSION` |
-| Docker image tag | `ghcr.io/.../plugger-{name}:0.3.0` | CI pipeline |
-| `docs/portal/registry.json` → `version:` | Version shown on portal | Developer (manual) |
-| Git tag | `v0.3.0` triggers release | Developer (`git tag`) |
+| `{plugin}/plugin.yaml` → `version:` | The plugin's version: shown by `plugger list`, `plugger status` and the dashboard, and used as the image tag | Developer (manual) |
+| `{plugin}/.plugger/metadata.yaml` → `info.version:` | Informational; plugger does not read it. Keep it equal to `plugin.yaml` | Developer (manual) |
+| Docker image tag | `ghcr.io/illumio-community/plugger-{name}:{version}`, the `plugin.yaml` version | CI pipeline (`plugins.yaml`) |
+| `docs/portal/registry.json` → `version:` and `image:` | Version shown on portal and offered by `plugger outdated`; the image tag must equal `version` | Developer (manual) |
+| Git tag | `v0.3.0` releases the plugger CLI only | Developer (`git tag`) |
 
 ### Version injection
 
-Each plugin Dockerfile accepts a `VERSION` build arg:
+Most plugin Dockerfiles accept a `VERSION` build arg that rewrites `info.version` in the image's `metadata.yaml`:
 
 ```dockerfile
 ARG VERSION=0.1.0
 RUN sed -i "s/^  version: .*/  version: \"${VERSION}\"/" /.plugger/metadata.yaml || true
 ```
 
-The CI pipeline passes the version automatically:
-- **Tagged build** (`v0.3.0`): `VERSION=v0.3.0`
-- **Branch build** (push to main): `VERSION=0.1.0-dev`
-- **Local build** (no arg): `VERSION=0.1.0` (default)
+The CI pipeline passes no `VERSION` build arg, so images built by CI carry the Dockerfile default in that field. This has no effect on plugger: it does not read `info.version`. The version it shows is `version:` from the `plugin.yaml` that the Dockerfile copies into the image at `/.plugger/plugin.yaml`.
 
 ## Building Locally
 
 ### Single plugin
+
+Tag the image with the name from the `image:` line of the plugin's `plugin.yaml`; that is the image `plugger install plugin.yaml` looks for. The names do not all follow one pattern (`plugger-ai-security-report:latest`, but `pce-health-monitor:latest`).
 
 ```bash
 cd ai-security-report
@@ -95,45 +107,47 @@ plugger restart ai-security-report
 ### All plugins
 
 ```bash
-for d in pce-health-monitor traffic-reporter policy-diff pce-posture-report \
-         pce-events ai-assisted-rules stale-workloads palo-alto-dag-sync \
-         ad-label-sync rule-scheduler ai-security-report remedy-cmdb-sync \
-         policy-resolver ztna-sync infoblox-ipam-sync; do
-  echo "Building $d..."
-  docker build -t "plugger-$d:latest" "$d/"
+for f in */plugin.yaml; do
+  d=$(dirname "$f")
+  [ -f "$d/Dockerfile" ] || continue
+  img=$(grep -E '^image:' "$f" | head -1 | awk '{print $2}')
+  echo "Building $d as $img..."
+  docker build -t "$img" "$d/"
 done
 ```
 
 ## CI Pipeline
 
-### `.github/workflows/build.yml`
+### `.github/workflows/plugins.yaml` (Build Plugin Images)
 
-Triggers on push to `main` and tags matching `v*`.
+Triggers on every push to `main`, and manually from the Actions tab. Git tags do not trigger it.
 
-#### Docker Job (15 plugins in parallel)
+#### Discover Job
 
 ```yaml
-docker:
-  strategy:
-    fail-fast: false
-    matrix:
-      plugin:
-        - pce-health-monitor
-        - traffic-reporter
-        - policy-diff
-        # ... all 15
+discover:
+  outputs:
+    matrix: ${{ steps.find.outputs.matrix }}   # {"include": [{"name": ..., "version": ...}]}
 ```
+
+There is no static list of plugins. The job:
+1. Takes every top-level directory that has both a `plugin.yaml` and a `Dockerfile`, except `policy-gitops` and `policy-workflow`
+2. Reads `version:` from the `plugin.yaml`
+3. Keeps the plugin if `ghcr.io/illumio-community/plugger-{name}:{version}` is not published yet (a manual run with `force` keeps every plugin)
+
+So an image is built exactly when a plugin's version is bumped on `main`.
+
+#### Build Job (one per plugin to build, in parallel)
 
 Each plugin:
 1. Sets up Docker Buildx + QEMU (for multi-arch)
 2. Logs into GHCR with `GITHUB_TOKEN`
-3. Generates image tags via `docker/metadata-action`:
-   - `latest` on push to main
-   - `0.3.0` and `0.3` on tag `v0.3.0`
-   - Short SHA on every build
-4. Builds `linux/amd64` + `linux/arm64` via `docker/build-push-action`
-5. Pushes to `ghcr.io/illumio-community/plugger-{name}`
-6. Uses GHA cache for faster rebuilds
+3. Builds `linux/amd64` + `linux/arm64` via `docker/build-push-action`, with no build args
+4. Pushes two tags to `ghcr.io/illumio-community/plugger-{name}`: `{version}` and `latest`
+
+### `.github/workflows/build.yml` (Build & Release)
+
+Triggers on push to `main` and tags matching `v*`. It builds the plugger CLI only, no plugin images.
 
 #### CLI Job (GoReleaser)
 
@@ -154,31 +168,39 @@ built and uploaded as a workflow artifact, nothing is published. On `v*` tags it
 `release --clean`, creating the GitHub Release with auto-generated notes and all of the
 above attached. Reproduce locally with `make snapshot` (output in `dist/`).
 
+### `.github/workflows/build.yaml` (Build & Test)
+
+Triggers on push to `main` and on pull requests against `main`. One job runs `make build` and `make test`; a second job runs pytest for every plugin directory that has a `tests/` folder with `test_*.py` files.
+
+### `.github/workflows/validate-plugins.yml` (Validate Plugin Manifests)
+
+Triggers on pushes and pull requests that change a `plugin.yaml`, a `.plugger/metadata.yaml`, a plugin `Dockerfile`, `docs/portal/registry.json`, the validation scripts, `build.yml` or this workflow, and manually. Runs `.github/scripts/validate-manifests.py` and `.github/scripts/validate-registry.py`.
+
 ### `.github/workflows/pages.yml`
 
-Triggers on push to `main` when `docs/portal/**` changes. Deploys the portal website to GitHub Pages.
+Triggers on push to `main` when `docs/portal/**` changes, and manually. Deploys the portal website to GitHub Pages.
 
 ## Image Naming Convention
 
 | Image | Description |
 |-------|-------------|
-| `ghcr.io/illumio-community/plugger-pce-health-monitor:latest` | Latest build from main |
-| `ghcr.io/illumio-community/plugger-pce-health-monitor:0.2.0` | Tagged release |
-| `ghcr.io/illumio-community/plugger-pce-health-monitor:0.2` | Major.minor (auto-updated) |
-| `ghcr.io/illumio-community/plugger-pce-health-monitor:abc1234` | Specific commit SHA |
+| `ghcr.io/illumio-community/plugger-pce-health-monitor:0.1.1` | The plugin's `version` from `plugin.yaml`; built once, when that version first reaches `main` |
+| `ghcr.io/illumio-community/plugger-pce-health-monitor:latest` | Moved to the newest version built |
+
+There are no major.minor tags and no commit-SHA tags. The registry (`docs/portal/registry.json`) points at the `:{version}` tag.
 
 ## Image Tagging Strategy
 
 ```
-Push to main:
+Push to main, plugin version not yet published:
+  → {version}        (e.g. 0.1.1)
   → latest
-  → sha-abc1234
+
+Push to main, plugin version already published:
+  → nothing is built
 
 Tag v0.3.0:
-  → latest
-  → 0.3.0
-  → 0.3
-  → sha-abc1234
+  → no plugin image is built or tagged (CLI release only)
 ```
 
 ## Plugin Docker Image Structure
@@ -192,9 +214,10 @@ Every plugin image follows the same layout:
 │   ├── ai_advisor.py         # (optional) Additional modules
 │   └── ...
 ├── .plugger/
-│   └── metadata.yaml         # Plugin metadata (ports, config, info, version)
+│   ├── plugin.yaml           # Manifest (required to install by name or by image)
+│   └── metadata.yaml         # Plugin metadata (ports, config, volumes, info)
 ├── data/                      # Persistent volume mount point
-└── (non-root user: plugin or node, uid 1000)
+└── (most images: non-root user plugin, uid 1000)
 ```
 
 ### Base images
@@ -219,6 +242,9 @@ RUN useradd -m -u 1000 plugin
 
 # Plugin code
 COPY main.py /app/main.py
+
+# Required: plugger reads both files from the image
+COPY plugin.yaml /.plugger/plugin.yaml
 COPY .plugger/metadata.yaml /.plugger/metadata.yaml
 
 # Version injection
@@ -238,13 +264,16 @@ ENTRYPOINT ["python3", "main.py"]
 
 ### 1. Bump versions
 
-Edit `plugin.yaml` and `registry.json` for changed plugins:
+Edit `plugin.yaml`, `metadata.yaml` and `registry.json` for changed plugins:
 
 ```bash
 # Example: bump policy-resolver from 0.1.0 to 0.3.0
-vim policy-resolver/plugin.yaml        # version: 0.3.0
-vim docs/portal/registry.json          # "version": "0.3.0"
+vim policy-resolver/plugin.yaml              # version: 0.3.0
+vim policy-resolver/.plugger/metadata.yaml   # info.version: "0.3.0"
+vim docs/portal/registry.json                # "version": "0.3.0" and "image": ".../plugger-policy-resolver:0.3.0"
 ```
+
+`validate-registry.py` fails when the registry image tag differs from the registry `version`.
 
 ### 2. Commit and push
 
@@ -254,9 +283,13 @@ git commit -m "Bump policy-resolver to 0.3.0"
 git push
 ```
 
-This triggers the CI pipeline which builds and pushes `plugger-policy-resolver:latest`.
+This triggers the CI pipeline, which builds and pushes `plugger-policy-resolver:0.3.0` and `plugger-policy-resolver:latest`. Plugins whose version did not change are not rebuilt.
 
-### 3. Tag and release
+The image of a brand-new plugin is a new GHCR package, and that is private until an org owner makes it public. Until then `plugger install` cannot pull it.
+
+### 3. Tag and release (plugger CLI)
+
+A git tag releases the plugger CLI. It builds and tags no plugin image; plugin versions are independent of the CLI version.
 
 ```bash
 git tag v0.3.0
@@ -264,7 +297,6 @@ git push origin v0.3.0
 ```
 
 This triggers:
-- All 15 plugin images tagged with `0.3.0` and `0.3`
 - CLI binaries built for 5 platforms, `.deb`/`.rpm` packages, the Homebrew cask
 - GitHub Release created with release notes, binaries, `SHA256SUMS` and packages
 
@@ -282,8 +314,10 @@ The policy-gitops and policy-workflow plugins live in a separate repo with their
 **Repo:** https://github.com/alexgoller/illumio-policy-gitops
 
 **Images:**
-- `ghcr.io/illumio-community/illumio-policy-gitops:latest` (GitOps plugin)
-- `ghcr.io/illumio-community/illumio-policy-workflow:latest` (Workflow plugin)
+- `ghcr.io/alexgoller/illumio-policy-gitops:latest` (GitOps plugin)
+- `ghcr.io/alexgoller/illumio-policy-workflow:latest` (Workflow plugin)
+
+These are the image names in `docs/portal/registry.json`. The `plugins.yaml` workflow in this repository skips both plugins.
 
 **CI:** `.github/workflows/build.yml` in that repo builds both images in parallel with the same multi-arch + version injection pattern.
 
@@ -295,7 +329,7 @@ The policy-gitops and policy-workflow plugins live in a separate repo with their
 Error: pull access denied for plugger-my-plugin
 ```
 
-The image hasn't been pushed to GHCR yet. Build locally first:
+The image hasn't been pushed to GHCR yet, or its GHCR package is still private (a new package is private until an org owner makes it public). To work with a local image, build it under the name in `plugin.yaml` first:
 ```bash
 docker build -t plugger-my-plugin:latest my-plugin/
 plugger install my-plugin/plugin.yaml
@@ -305,9 +339,9 @@ plugger install my-plugin/plugin.yaml
 
 `plugger status my-plugin` shows `0.1.0` but you expected `0.3.0`:
 
-1. Check the image was built with `--build-arg VERSION=0.3.0`
-2. Verify: `docker inspect plugger-my-plugin:latest | grep VERSION`
-3. Or check inside: `docker run --rm plugger-my-plugin:latest cat /.plugger/metadata.yaml | grep version`
+1. Plugger shows `version:` from the manifest it read at install or upgrade time. Check the manifest in the image: `docker run --rm --entrypoint cat plugger-my-plugin:latest /.plugger/plugin.yaml | grep '^version'`
+2. For a plugin from the registry, run `plugger upgrade my-plugin`: it pulls the registry image and re-reads the manifest
+3. A plugin installed from a local `plugin.yaml` keeps the version it was installed with; `plugger restart` picks up a rebuilt image but not a changed manifest. The `VERSION` build arg does not change what plugger shows
 
 ### Build cache stale
 

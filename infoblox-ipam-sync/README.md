@@ -2,13 +2,15 @@
 
 > **Status: Untested** — This plugin has not been validated against a live Infoblox instance. Use analytics mode first.
 
-Bi-directional sync between Illumio PCE and Infoblox IPAM/DDI. Maps Illumio labels to Infoblox extensible attributes and vice versa. Also syncs Infoblox networks/IP ranges to Illumio IP Lists.
+Bi-directional sync between Illumio PCE and Infoblox IPAM/DDI. Maps Illumio labels to Infoblox extensible attributes and vice versa. Also syncs Infoblox networks to Illumio IP Lists.
 
 ## Install
 
 ```bash
-plugger install infoblox-ipam-sync
+plugger install infoblox-ipam-sync --env INFOBLOX_HOST=gridmaster.example.com --env INFOBLOX_USER=plugger-sync --env INFOBLOX_PASSWORD=your-password
 ```
+
+`INFOBLOX_HOST`, `INFOBLOX_USER` and `INFOBLOX_PASSWORD` are required at install time.
 
 ## Why This Integration Matters
 
@@ -16,8 +18,8 @@ Infoblox is the source of truth for IP address management in most enterprises. I
 
 - **IPAM teams see segmentation context** — "This IP belongs to the payments app in production, role: database"
 - **Security teams get automated labeling** — Infoblox already knows site, department, owner → auto-apply as Illumio labels
-- **IP lifecycle awareness** — IPs deallocated in IPAM → flag as stale in Illumio
-- **IP List sync** — Infoblox network definitions → Illumio IP Lists (and reverse)
+- **IP lifecycle awareness** — workloads with no Infoblox host record are listed as unmatched
+- **IP List sync** — Infoblox network definitions → Illumio IP Lists
 
 ## Modes
 
@@ -25,7 +27,7 @@ Infoblox is the source of truth for IP address management in most enterprises. I
 |------|-----------|-------------|
 | `analytics` (default) | Read-only | Shows matches and what would sync — changes nothing |
 | `illumio-to-infoblox` | PCE → Infoblox | Push Illumio labels as extensible attributes on host records |
-| `infoblox-to-illumio` | Infoblox → PCE | Pull Infoblox EAs and apply as Illumio workload labels |
+| `infoblox-to-illumio` | Infoblox → PCE | Pull Infoblox EAs and apply as Illumio workload labels (only with `REVERSE_MAPPING` set; it is empty by default). Also creates or updates draft IP Lists from Infoblox networks unless `SYNC_IPLISTS=false` |
 
 ## Configuration
 
@@ -43,6 +45,8 @@ Infoblox is the source of truth for IP address management in most enterprises. I
 | `MATCH_BY` | `ip` | Match strategy: `ip`, `hostname`, or `both` |
 | `BATCH_SIZE` | `50` | Operations per WAPI batch request |
 | `CREATE_EA_DEFS` | `true` | Auto-create EA definitions on Infoblox |
+| `SYNC_IPLISTS` | `true` | Sync Infoblox networks to Illumio IP Lists (written in `infoblox-to-illumio` mode, previewed in `analytics`). Not in the settings form; set with `plugger config infoblox-ipam-sync SYNC_IPLISTS=false` |
+| `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS verification for the PCE |
 
 ### Label Mapping (Illumio → Infoblox)
 
@@ -140,12 +144,11 @@ If you prefer to create them manually or use ENUM type (with predefined values),
 
 ### IP Lists
 
-Infoblox networks and IP ranges are the natural source for Illumio IP Lists. While the current version syncs workload labels ↔ host record EAs, a future enhancement will support:
+Infoblox networks are the natural source for Illumio IP Lists. With `SYNC_IPLISTS=true` (the default):
 
-- **Infoblox network → Illumio IP List**: A network `10.1.0.0/16` with EA `Site=NYC` becomes an Illumio IP List named `infoblox-NYC-10.1.0.0/16`
-- **Illumio IP List → Infoblox network EA**: Enrich Infoblox networks with the Illumio IP List names that reference them
-
-This is a common customer ask and the WAPI `network` object supports extensible attributes identically to `record:host`.
+- **Infoblox network → Illumio IP List**: in `infoblox-to-illumio` mode every Infoblox network is created or updated as a draft Illumio IP List; `analytics` mode shows the preview in the dashboard. A network `10.1.0.0/16` with EA `Site=NYC` becomes an IP List named `infoblox-NYC`. The name is built from the EAs `Site`, `Location`, `Department`, `Environment` and `Function` (joined with `-`), falling back to the network comment and then to the CIDR.
+- Networks with identical values in those EAs map to the same IP List name, so only one of them ends up in that IP List.
+- **Illumio IP List → Infoblox network EA** is not implemented.
 
 ## Dashboard
 
@@ -153,6 +156,7 @@ This is a common customer ask and the WAPI `network` object supports extensible 
 - **Match Distribution**: Doughnut chart (matched vs unmatched PCE vs unmatched Infoblox)
 - **Matches Tab**: Table showing each matched pair with Illumio labels, Infoblox EAs, and pending changes
 - **Unmatched Tab**: Side-by-side view of PCE workloads without Infoblox match and Infoblox hosts without PCE match
+- **IP Lists Tab**: IP Lists derived from Infoblox networks, with sync status after a sync
 - **Sync Log Tab**: Per-host sync results (synced/error) with details
 
 ## API Endpoints

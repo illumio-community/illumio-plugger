@@ -1,7 +1,7 @@
 # ai-assisted-rules
 
 [![Plugin](https://img.shields.io/badge/plugger-ai--assisted--rules-blue)](https://illumio-community.github.io/illumio-plugger/)
-[![Version](https://img.shields.io/badge/version-0.2.0-green)]()
+[![Version](https://img.shields.io/badge/version-0.2.1-green)]()
 [![Mode](https://img.shields.io/badge/mode-daemon-orange)]()
 
 AI-powered policy engine for Illumio PCE. Analyzes blocked traffic, generates tiered rule suggestions, detects infrastructure patterns, models segmentation maturity, simulates breach radius, and provisions rules to PCE draft -- all from a single dashboard.
@@ -20,12 +20,12 @@ plugger install ai-assisted-rules
 |---|---|---|
 | **Application Policy** | Application Policy | Per-app view: intra-scope, extra-scope incoming/outgoing, IP traffic. Three security tiers per scope. One-click provision to PCE draft. |
 | **Infrastructure Detection** | Infrastructure | Auto-detect high fan-out/fan-in apps (monitoring, DNS, LDAP). Consolidated broad rules instead of per-pair. |
-| **Label Gap Detection** | Label Gaps | Find workloads missing role labels. Traffic + hostname heuristic suggestions. Optional AI suggestions. One-click label application. |
+| **Label Gap Detection** | Label Gaps | Find workloads missing role labels. Hostname heuristic suggestions. Optional AI suggestions. One-click label application. |
 | **Blocked Traffic Analysis** | Blocked Traffic | Full table of all blocked/potentially-blocked app\|env pairs with services, connections, host counts. |
 | **Deny Layer Catalog** | Deny Layer | Pre-built catalog of lateral movement patterns (SMB, RDP, Telnet, FTP, VNC, WinRM). Traffic evidence for each. |
 | **Segmentation Maturity** | Maturity | Six-stage maturity model (Discovery through Hardened) with weighted scoring across discovery, classification, first policy, deny layer, tightening, and coverage. |
 | **Breach Radius Simulation** | Breach Radius | Select any app\|env from a live dropdown, simulate compromise. Walk the policy graph outbound to find reachable groups with hop depth and services. |
-| **Traffic Classification** | Blocked Traffic | Classify each blocked pair as intra-scope gap, governance (deny working), security concern, change-driven, or noise. |
+| **Traffic Classification** | API only (`/api/report`) | Classify each blocked pair as intra-scope gap, governance (deny working), security concern, change-driven, or noise. |
 | **Charts** | Charts | Bar charts of top blocked pairs and blocked services. |
 | **Stale Rules** | Stale Rules | Find disabled rulesets, empty rulesets, disabled rules within active rulesets. |
 
@@ -39,8 +39,8 @@ plugger install ai-assisted-rules
 | `AI_PROVIDER` | No | _(empty)_ | AI provider: `anthropic`, `openai`, or `ollama`. Leave empty for heuristic-only mode. |
 | `AI_API_KEY` | No | _(empty)_ | API key for the AI provider (not needed for Ollama). |
 | `AI_MODEL` | No | _(auto)_ | Model name override. Defaults: `claude-sonnet-4-20250514` (Anthropic), `gpt-4o` (OpenAI), `llama3` (Ollama). |
-| `AI_BASE_URL` | No | _(empty)_ | Custom API endpoint. Required for Ollama (e.g., `http://localhost:11434`). |
-| `MIN_FLOWS` | No | `10` | Minimum blocked flows to consider a pair significant (below this is classified as noise). |
+| `AI_BASE_URL` | No | _(empty)_ | Custom API endpoint. Required for Ollama: use an address reachable from inside the container (`localhost` is the plugin container itself). |
+| `MIN_FLOWS` | No | `10` | Minimum blocked flows to consider a pair significant (below this is classified as noise). Only affects the classification in `/api/report`. Not in the settings form; set with `plugger config ai-assisted-rules MIN_FLOWS=<n>`. |
 | `PCE_TLS_SKIP_VERIFY` | No | `true` | Skip TLS certificate verification for the PCE. |
 
 PCE connection variables (`PCE_HOST`, `PCE_PORT`, `PCE_ORG_ID`, `PCE_API_KEY`, `PCE_API_SECRET`) are injected automatically by Plugger.
@@ -52,34 +52,35 @@ AI features are optional. Without an AI provider, the plugin still performs full
 ### Anthropic (Claude)
 
 ```bash
-plugger env set ai-assisted-rules AI_PROVIDER=anthropic
-plugger env set ai-assisted-rules AI_API_KEY=sk-ant-...
-plugger env set ai-assisted-rules AI_MODEL=claude-sonnet-4-20250514   # optional
+plugger config ai-assisted-rules AI_PROVIDER=anthropic
+plugger config ai-assisted-rules AI_API_KEY=sk-ant-...
+plugger config ai-assisted-rules AI_MODEL=claude-sonnet-4-20250514 --restart   # AI_MODEL is optional
 ```
 
 ### OpenAI (GPT)
 
 ```bash
-plugger env set ai-assisted-rules AI_PROVIDER=openai
-plugger env set ai-assisted-rules AI_API_KEY=sk-...
-plugger env set ai-assisted-rules AI_MODEL=gpt-4o                     # optional
+plugger config ai-assisted-rules AI_PROVIDER=openai
+plugger config ai-assisted-rules AI_API_KEY=sk-...
+plugger config ai-assisted-rules AI_MODEL=gpt-4o --restart             # AI_MODEL is optional
 ```
 
 ### Ollama (Local)
 
 ```bash
-plugger env set ai-assisted-rules AI_PROVIDER=ollama
-plugger env set ai-assisted-rules AI_BASE_URL=http://localhost:11434
-plugger env set ai-assisted-rules AI_MODEL=llama3                     # optional
+plugger config ai-assisted-rules AI_PROVIDER=ollama
+plugger config ai-assisted-rules AI_BASE_URL=http://OLLAMA_HOST:11434
+plugger config ai-assisted-rules AI_MODEL=llama3 --restart             # AI_MODEL is optional
 ```
+
+Replace `OLLAMA_HOST` with an address reachable from inside the plugin container; `localhost` there is the container itself.
+
+A running plugin keeps its old settings until it is restarted (`--restart`, or `plugger restart ai-assisted-rules`).
 
 When AI is enabled, additional capabilities unlock:
 - **AI Analyze** buttons on each application policy card for LLM-powered approve/review/reject recommendations.
 - **AI Analyze All** for batch analysis of label gaps.
 - Per-rule AI reasoning with confidence scores and suggested modifications.
-- Deny pattern risk narratives.
-- Breach radius security assessments.
-- Maturity coaching with prioritized next steps.
 
 ## Dashboard Tabs Explained
 
@@ -90,15 +91,15 @@ The primary view. Each app|env pair gets a card showing:
 - **Intra-Scope**: Blocked traffic within the same app|env. Shows clean services and risky services (flagged with a warning). Displays three security tier summaries:
   - **Ringfencing** (Low): All workloads to all workloads, all clean services. Simple ring-fence around the scope.
   - **App Tiered** (Medium): Role-to-role rules. Respects application architecture (web -> db, processing -> cache). Default for provisioning.
-  - **High Security**: Role-to-role, only observed services. Full micro-segmentation.
+  - **High Security**: Role-to-role, only observed services. Full micro-segmentation. At present this tier generates the same rules as App Tiered.
 
 - **Extra-Scope Incoming**: Other app|env pairs sending traffic into this application.
 - **Extra-Scope Outgoing**: This application sending traffic to other app|env pairs.
 - **IP Traffic Incoming**: Bare IP sources hitting this application (unlabeled traffic).
 
-Each card has **Provision** buttons (Ringfence / Tiered / High) that create the ruleset as PCE draft policy with a single click.
+Cards with an intra-scope section have **Provision** buttons (Ringfence / Tiered / High) that create the ruleset as PCE draft policy with a single click. Extra-scope rules have no button; provision them with `POST /api/provision/inter/{index}/{tier}`.
 
-Risky services (FTP, Telnet, RDP, SMB, VNC, WinRM) are automatically split into a separate "FOR REVIEW" ruleset regardless of which tier you provision.
+Risky services (FTP, Telnet, TFTP, MS-RPC, NetBIOS, SMB, RDP, VNC) are kept out of the tier rulesets (unless the scope has no other services). When you provision Tiered or High, they are provisioned as a separate "FOR REVIEW" ruleset; Ringfence does not create it.
 
 ### Infrastructure
 
@@ -107,14 +108,14 @@ Apps with high fan-out (one app connects to many others) or high fan-in (many ap
 - **Outbound infra**: "monitoring -> All on NRPE/SNMP"
 - **Inbound infra**: "All -> AD on LDAP/Kerberos"
 
-The threshold is configurable (default: 4+ distinct app|env destinations or sources).
+The threshold is fixed at 4 or more distinct app|env destinations or sources.
 
 ### Label Gaps
 
 Workloads missing role labels cannot use Application Tiered or High Security policies. This tab shows:
 
 - Hostname, current app|env, what label dimensions are missing.
-- **Heuristic suggestion**: Based on traffic patterns (what ports the workload serves) and hostname matching. Confidence score and reasoning.
+- **Heuristic suggestion**: Based on hostname pattern matching. Confidence score and reasoning.
 - **AI suggestion**: LLM analysis combining hostname, process data, listening ports, and existing labels.
 - **Apply button**: Set the role label directly on the PCE workload.
 
@@ -143,7 +144,7 @@ Six-stage maturity model with weighted scoring:
 | Discovery | 10% | Workloads found and traffic analyzed. |
 | Classification | 20% | Percentage of workloads with app + env labels. |
 | First Policy | 20% | Whether any rules have been suggested/provisioned. |
-| Deny Layer | 15% | How many deny catalog patterns are enabled. |
+| Deny Layer | 15% | How many deny catalog patterns are enabled. Patterns cannot be enabled at present, so this stage is always 0% and the overall score cannot exceed 85%. |
 | Tightening | 15% | How many suggested rules have role-level granularity (L2/L3 vs L1). |
 | Coverage | 20% | Percentage of workloads in full enforcement mode. |
 
@@ -163,7 +164,7 @@ Overall score maps to a stage:
 Select any app|env from a live dropdown populated from PCE workloads. Click **Simulate** to compute the blast radius:
 
 - The plugin walks the policy graph outbound from the target, following all blocked traffic pairs and suggested rule connections.
-- Stops at 5 hops deep.
+- Stops after 6 hops.
 - Shows each reachable group with hop distance, services, and connection count.
 - Color-coded by hop distance: red (1 hop), orange (2), yellow (3), gray (4+).
 
@@ -189,7 +190,7 @@ This answers "if this app|env is compromised, what else can the attacker reach?"
 
 ## One-Click Provisioning to PCE Draft
 
-All suggested rules can be provisioned to the PCE as draft policy directly from the dashboard. The plugin:
+Intra-scope and infrastructure rules can be provisioned to the PCE as draft policy directly from the dashboard; extra-scope rules only via `POST /api/provision/inter/{index}/{tier}`. The plugin:
 
 1. Builds the complete ruleset JSON (name, description, scopes, rules, ingress services, providers, consumers, resolve_labels_as).
 2. POSTs to `/sec_policy/draft/rule_sets` on the PCE.
@@ -197,15 +198,14 @@ All suggested rules can be provisioned to the PCE as draft policy directly from 
 
 For intra-scope rules, three tiers are available:
 - **Ringfence** (low): `All workloads` -> `All workloads` within scope, clean services.
-- **Tiered** (medium): `Role A` -> `Role B` within scope, all observed services per tier.
-- **High** (high): `Role A` -> `Role B` within scope, only the specific services observed for that role pair.
+- **Tiered** (medium) and **High** (high): `Role A` -> `Role B` within scope, with the services observed for that role pair. Both tiers produce the same rules at present; only the ruleset names differ.
 
 For inter-scope (extra-scope) rules, the Illumio extra-scope model is used:
 - Ruleset is scoped to the **destination** app|env.
 - Consumers use extra-scope label resolution (resolved globally).
 - Providers resolve within scope (intra-scope).
 
-Risky services are always split into a separate "FOR REVIEW" ruleset. Cross-environment traffic is always flagged for review.
+Risky services go into a separate "FOR REVIEW" ruleset, which is provisioned together with every tier except intra-scope Ringfence (`low`). Cross-environment traffic is always flagged for review.
 
 ## Architecture
 
@@ -215,7 +215,7 @@ The plugin consists of three modules:
 |---|---|
 | `main.py` | Core analysis engine: traffic queries, blocked pair grouping, tiered rule generation, infrastructure detection, inter-scope suggestions, deny layer, maturity model, breach radius, app policy builder, HTTP server, dashboard HTML. |
 | `ai_advisor.py` | LLM interface: Anthropic/OpenAI/Ollama clients, prompt templates for rule analysis, label suggestions, deny pattern narratives, breach radius assessments, maturity coaching. |
-| `label_advisor.py` | Heuristic label detection: traffic-based role inference (port -> role mapping), hostname pattern matching, gap analysis across all workloads. |
+| `label_advisor.py` | Heuristic label detection: hostname pattern matching and gap analysis across all workloads. Traffic-based role inference (port -> role mapping) is in the module but not used by `main.py`. |
 
 ## Resources
 

@@ -55,7 +55,7 @@ The container also reads `HTTP_PORT` (default `8080`) to pick the port it listen
 
 Each check cycle (`check_pce_health()` in `main.py`) hits all three endpoints listed above using preemptive HTTP Basic Auth (`PCE_API_KEY`:`PCE_API_SECRET`, base64-encoded) with a 10-second timeout per request. For each endpoint:
 
-- A response in the 2xx–3xx range marks that endpoint `ok`, and marks the overall check `reachable` **and** `authenticated`.
+- A 2xx response marks that endpoint `ok`, and marks the overall check `reachable` **and** `authenticated`.
 - An HTTP error response other than `401` (e.g. `403`, `404`) still marks the check `reachable` and `authenticated` — the PCE answered and accepted the credentials, it just didn't return success for that specific call.
 - An HTTP `401` marks the check `reachable` but leaves `authenticated` unset for that endpoint.
 - A connection failure (timeout, DNS error, TLS error, refused connection) leaves both flags unset for that endpoint.
@@ -70,9 +70,9 @@ These flags accumulate across all three endpoints (once `reachable` or `authenti
 | `error` | An unexpected exception occurred in the check itself (bug/crash, not a normal HTTP failure) — surfaces in logs |
 | `unknown` | Initial state before the first check has completed |
 
-The first check runs synchronously at startup (before the HTTP server starts accepting the dashboard), then a background thread repeats the check every `POLL_INTERVAL` seconds.
+Two checks run at startup: the background thread's first cycle, and a direct call that completes before the HTTP server starts accepting the dashboard. After that the background thread repeats the check every `POLL_INTERVAL` seconds.
 
-**Important nuance:** the container's own `/healthz` endpoint (used by plugger's `health.endpoint` restart check) always returns `{"status": "healthy"}` as long as the Python process is alive — it does not reflect PCE reachability. A `degraded` or `unreachable` PCE status will **not** trigger a plugger auto-restart; you have to look at the dashboard or `/api/health` to see PCE-level problems.
+**Important nuance:** the container's own `/healthz` endpoint (used by plugger's `health.endpoint` restart check) always answers HTTP 200 as long as the Python process is alive. Its body is `{"live": true, "pce_status": "<status>"}` and carries the current PCE status, but plugger only looks at the status code. A `degraded` or `unreachable` PCE status will **not** trigger a plugger auto-restart; you have to look at the dashboard, `/api/health` or the `/healthz` body to see PCE-level problems.
 
 ## Usage
 
@@ -82,7 +82,7 @@ The dashboard is served on port `8080` (proxied through the plugger dashboard as
 |--------|------|-------------|
 | GET | `/` | HTML dashboard — overall status badge, PCE host/port/org, last check time, per-endpoint breakdown with HTTP status and response detail. Auto-refreshes every 15 seconds (fixed, not configurable). |
 | GET | `/api/health` | Full health state as JSON — status, `last_check`, `last_error`, `pce_host`, `pce_port`, `org_id`, `check_count`, and the raw per-endpoint `response` detail. Useful for wiring into external monitoring/alerting. |
-| GET | `/healthz` | Plugger's own container liveness check — always `{"status": "healthy"}` if the process is running (see caveat above). |
+| GET | `/healthz` | Plugger's own container liveness check — always HTTP 200 if the process is running; the body is `{"live": true, "pce_status": "<status>"}` (see caveat above). |
 
 ## Troubleshooting
 
@@ -99,6 +99,6 @@ The dashboard is served on port `8080` (proxied through the plugger dashboard as
 
 - This plugin only measures **API reachability and authentication**, not PCE host resources (CPU, memory, disk) — despite similar naming to host-monitoring tools, there is no OS-level metric collection here.
 - Checks are read-only: `GET /api/v2/health`, `GET /api/v2/node_available`, and a 1-result workload list. No data is written to the PCE.
-- `/healthz` (used for plugger's own restart logic) reflects process liveness only, not PCE health — see [How it works](#how-it-works).
+- The HTTP status of `/healthz` (used for plugger's own restart logic) reflects process liveness only, not PCE health; the PCE status is in its body — see [How it works](#how-it-works).
 - The 15-second dashboard auto-refresh and the three checked endpoints are hardcoded in `main.py`, not configurable via environment variables.
 - Lightweight footprint: 128 MB memory limit, 0.25 CPU limit (per `plugin.yaml`).

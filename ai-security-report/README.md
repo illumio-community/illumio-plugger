@@ -30,12 +30,13 @@ plugger install ai-security-report
 | `SCAN_INTERVAL` | `86400` | Seconds between scans (minimum 3600) |
 | `LOOKBACK_DAYS` | `7` | Days of traffic history to analyze |
 | `MAX_TRAFFIC_RESULTS` | `100000` | Maximum traffic flows to query |
-| `PROCESS_SAMPLE_SIZE` | `50` | Workloads to sample for process data |
+| `PROCESS_SAMPLE_SIZE` | `50` | Workloads to sample for process data (collected, but not used in any analysis at present) |
 | `REPORT_RETENTION` | `30` | Historical reports to keep |
 | `AI_PROVIDER` | _(empty)_ | `anthropic`, `openai`, or `ollama` |
 | `AI_API_KEY` | _(empty)_ | API key for the LLM provider |
 | `AI_MODEL` | _(auto)_ | Model override |
 | `AI_BASE_URL` | _(empty)_ | Custom endpoint for Ollama |
+| `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS certificate verification for the PCE |
 
 ## Features
 
@@ -59,6 +60,6 @@ plugger install ai-security-report
 | GET | `/healthz` | Health check |
 | GET | `/api/report` | Latest report data |
 | GET | `/api/report/history` | Historical report list |
-| GET | `/api/report/{ts}` | Specific historical report |
+| GET | `/api/report/{ts}` | Specific historical report; `{ts}` is a fragment of the report file name, e.g. `20261224_101112` |
 | POST | `/api/scan` | Trigger immediate scan |
 | GET | `/api/config` | Configuration (no secrets) |

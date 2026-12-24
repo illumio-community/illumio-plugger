@@ -4,23 +4,30 @@ This guide walks you through installing plugger, connecting to your PCE, and run
 
 ## Prerequisites
 
-- **Go 1.21+** — to build plugger from source
 - **Docker** — Docker Desktop, Colima, Rancher Desktop, or Docker Engine
 - **Illumio PCE** — a running PCE instance with API key access
 
 ## Install Plugger
 
 ```bash
-git clone https://github.com/illumio/plugger.git
-cd plugger
-make build
+# macOS (Homebrew)
+brew install illumio-community/tap/plugger
+
+# Debian / Ubuntu and RHEL / Fedora: download the package from the releases page, then
+sudo apt install ./plugger-<version>-linux-amd64.deb
+sudo dnf install ./plugger-<version>-linux-amd64.rpm
 ```
 
-The binary is built to `./bin/plugger`. Optionally add it to your PATH:
+Packages and plain binaries are on the [releases page](https://github.com/illumio-community/illumio-plugger/releases). To build from source instead (needs Go 1.25 or newer):
 
 ```bash
+git clone https://github.com/illumio-community/illumio-plugger.git
+cd illumio-plugger
+make build                      # binary: ./bin/plugger
 export PATH=$PATH:$(pwd)/bin
 ```
+
+See [Installation & Configuration](installation.md) for every install method.
 
 ## Initialize
 
@@ -30,7 +37,7 @@ plugger init
 
 This runs the interactive setup wizard that:
 
-1. **Creates `~/.plugger/`** with directories for plugins, cache, and volumes
+1. **Creates `~/.plugger/`** with directories for plugins and cache
 2. **Auto-detects your Docker socket** — checks all common paths:
    - `/var/run/docker.sock` (Linux default)
    - `~/.docker/run/docker.sock` (Docker Desktop on macOS)
@@ -43,6 +50,7 @@ This runs the interactive setup wizard that:
    - Interactive prompts for anything missing
 4. **Tests PCE connectivity** — verifies the PCE is reachable
 5. **Writes `~/.plugger/config.yaml`** with all detected settings
+6. **Generates a self-signed TLS certificate** in `~/.plugger/tls/`, so the dashboard serves HTTPS
 
 ### Example Output
 
@@ -60,6 +68,10 @@ Testing PCE connection to pce.example.com:8443...
 
 ✓ Config written: /home/user/.plugger/config.yaml
 
+✓ TLS certificate generated: /home/user/.plugger/tls/cert.pem
+  Dashboard will serve HTTPS by default (self-signed)
+  To use your own cert: set plugger.tls.certFile and keyFile in config.yaml
+
 Next steps:
   plugger search                    # Browse available plugins
   plugger install pce-health-monitor # Install your first plugin
@@ -68,6 +80,8 @@ Next steps:
 Dashboard: http://localhost:8800
 Registry:  http://localhost:8800/registry
 ```
+
+The last two lines print `http://`, but with the config that `plugger init` writes the dashboard serves **HTTPS**: open `https://localhost:8800`. See [Dashboard address](#view-the-dashboard) below.
 
 ### Using a .env File
 
@@ -147,7 +161,7 @@ plugger start pce-health-monitor
 plugger status pce-health-monitor
 ```
 
-Or browse the registry in the dashboard: `http://localhost:8800/registry`
+Or browse the registry in the dashboard: `https://localhost:8800/registry`
 
 ## View the Dashboard
 
@@ -155,7 +169,9 @@ Or browse the registry in the dashboard: `http://localhost:8800/registry`
 plugger dashboard
 ```
 
-Open `http://localhost:8800` in your browser. Features:
+Open `https://localhost:8800` in your browser. The certificate is self-signed, so the browser warns the first time. `plugger dashboard` and `plugger run` print the exact address when they start. If your config has no `plugger.tls.enabled: true` (a config written by hand, or by an older `plugger init`), the dashboard serves plain `http://localhost:8800`; see [Dashboard TLS](installation.md#dashboard-tls).
+
+Features:
 - Plugin tiles with status badges and "Open UI" links
 - Dark / light / auto theme (follows system preference)
 - Plugin registry browser at `/registry`
@@ -204,6 +220,7 @@ plugger status <name>               # Plugin detail
 plugger logs <name> -f              # Follow logs
 plugger outdated                    # Check for updates
 plugger upgrade <name>              # Upgrade a plugin
+plugger config <name> KEY=VALUE     # Change a plugin setting
 ```
 
 ## Create Your Own Plugin
@@ -217,6 +234,9 @@ plugger create my-plugin -t shell
 
 # Python plugin (with Illumio SDK)
 plugger create my-plugin -t python
+
+# JavaScript plugin (Node.js, no dependencies)
+plugger create my-plugin -t javascript
 ```
 
 Then edit the generated files, build a Docker image, and install.

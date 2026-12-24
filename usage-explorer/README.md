@@ -28,9 +28,9 @@ plugger install usage-explorer
 | **Other references** — virtual services, container workload profiles, RBAC permission scopes, label mapping rules, ... (from the PCE's own label usage flags) | ✓ | | | |
 | **Status** — in use / **unused** / draft only / pending delete / missing | ✓ | ✓ | ✓ | ✓ |
 
-Everything links to the PCE console. The **Top Impact** tab ranks objects by
-workloads + rule references — the ones where a change has the biggest blast
-radius.
+Everything links to the PCE console. The **Top Impact** tab lists the 15
+objects with the most workloads + rule references + enforcement-boundary
+references — the ones where a change has the biggest blast radius.
 
 ### About rule numbers
 
@@ -53,6 +53,10 @@ before deleting anything.
 exists in active policy but has been removed from draft. **Missing** = a rule
 references an href that is not in the fetched catalog (deleted object, or a
 policy version that is not indexed).
+
+With `INCLUDE_DRAFT=false` draft policy is not indexed, so every in-use IP
+list, service and label group is shown as **pending delete**. Ignore that
+status in this mode.
 
 ## Configuration
 

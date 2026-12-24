@@ -27,12 +27,19 @@ Severity model:
 
 ```bash
 plugger install pce-expiry-watch
-plugger run    # the scheduler picks the cron plugin up
+plugger run    # cron plugins are scheduled when plugger run starts
 ```
+
+If `plugger run` is already running, restart it (for the packaged service: `sudo systemctl restart plugger`). A plugin installed while it runs is not scheduled until then.
 
 It is a cron plugin and runs daily at 08:00 (`0 8 * * *` in `plugin.yaml`). Expiry changes slowly, so daily is plenty.
 
-PCE credentials are injected by plugger. Everything else is optional tuning via environment variables:
+The plugin is only useful through report publishing, and that has two preconditions on the plugger side:
+
+- **Dashboard TLS off.** With TLS enabled, report publishing from plugins and `plugger output test` do not work, because both use plain HTTP. Set `plugger.tls.enabled: false` if you use the reporting framework. `plugger init` writes `true`; see [Dashboard TLS](installation.md#dashboard-tls).
+- **Dashboard authentication off.** With `plugger.auth.enabled: true`, reports from plugins are answered 401; see [Authentication](operations.md#authentication).
+
+PCE credentials are injected by plugger. Everything else is optional tuning via environment variables, set at install with `--env NAME=VALUE` or later with `plugger config pce-expiry-watch NAME=VALUE` (used from the next run on):
 
 | Env var | Default | Description |
 |---------|---------|-------------|
@@ -69,9 +76,13 @@ plugger:
       smtpPort: 587
       from: plugger@example.com
       to: [platform-team@example.com]
+      schedule: "0 9 * * *"     # send the digest daily at 09:00
+      aggregate: true           # collect the reports since the last send into one mail
       filter:
         plugins: [pce-expiry-watch]
 ```
+
+Outputs are loaded once, when `plugger run` starts. After changing them, restart `plugger run`; `plugger reload` re-reads `config.yaml` and restarts plugins but does not reload outputs. With no output configured at start, plugger accepts no reports at all.
 
 Microsoft Teams works the same way with `type: teams` and a `webhook`. Verify delivery without waiting for something to expire:
 
@@ -80,6 +91,8 @@ plugger output test expiry-slack
 # or hit the dashboard API directly (the output name is the last path segment, no body):
 curl -X POST http://localhost:8800/api/reports/test/expiry-slack
 ```
+
+The address is `http://localhost:8800` because this guide runs the dashboard with TLS off (see above). On a dashboard with TLS enabled only the curl form works, as `curl -k -X POST https://localhost:8800/api/reports/test/expiry-slack`.
 
 ## Ship to Splunk
 
@@ -114,6 +127,8 @@ plugger output add siem-expiry --type splunk \
   --plugins pce-expiry-watch --severity warning,critical
 ```
 
+An output added this way is stored in `~/.plugger/outputs.json` and, like one in `config.yaml`, becomes active when `plugger run` is restarted.
+
 | Field | Description |
 |-------|-------------|
 | `hecUrl` | HEC base URL, or a full `/services/collector` endpoint. Plugger appends `/services/collector/event` when you give the base |
@@ -124,11 +139,11 @@ plugger output add siem-expiry --type splunk \
 | `source` | Default `plugger` |
 | `tlsSkipVerify` | Default `false`. Set `true` for a self-signed lab HEC |
 
-Provide the token in plugger's environment, then restart plugger so it reloads the config:
+Provide the token in plugger's environment, then restart `plugger run` so it loads the output (`plugger reload` is not enough):
 
 ```bash
 export SPLUNK_HEC_TOKEN='xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
-# restart plugger from the same shell/environment so it inherits the variable
+# restart plugger run from the same shell/environment so it inherits the variable
 ```
 
 Confirm an event arrives:
@@ -162,6 +177,7 @@ Ideas:
 
 ## Troubleshooting
 
+- **No reports arrive in any output**: check the two preconditions under *Enable it* (dashboard TLS off, authentication off), that at least one output was configured when `plugger run` started, and that `plugger run` was restarted after the plugin was installed.
 - **No license findings**: expected on PCE versions without a license endpoint at `/license`. Set `LICENSE_API_PATH`, or `CHECK_LICENSE=false` to silence it.
 - **Nothing arrives in Splunk**: check that `SPLUNK_HEC_TOKEN` is set in the environment plugger runs in, that the HEC token is enabled and allowed to write to `index`, and use `tlsSkipVerify: true` temporarily if the HEC certificate is self-signed.
 - **Too noisy**: lower `WARN_DAYS`, or filter the Slack output to `severity: [critical]` and keep warnings in email or Splunk.

@@ -17,6 +17,7 @@ plugger init [flags]
 4. Prompts for missing values (PCE host, API key, API secret)
 5. Tests PCE connectivity
 6. Writes `config.yaml` with all detected settings
+7. Generates a self-signed TLS certificate in `~/.plugger/tls/`. The config it writes has `plugger.tls.enabled: true`, so the dashboard then serves HTTPS (see [Dashboard TLS](installation.md#dashboard-tls))
 
 **Flags:**
 
@@ -49,8 +50,8 @@ plugger run [flags]
 3. Starts cron plugins with scheduling
 4. Registers event plugins for webhook triggering
 5. Starts health checkers for plugins with health endpoints
-6. Embeds the web dashboard
-7. Handles SIGTERM/SIGINT for graceful shutdown
+6. Embeds the web dashboard and prints its address (`https://` when `plugger.tls.enabled` is true, as `plugger init` sets it; otherwise `http://`)
+7. Handles SIGTERM/SIGINT for graceful shutdown, and SIGHUP for [`plugger reload`](#plugger-reload)
 
 **Examples:**
 ```bash
@@ -73,12 +74,13 @@ plugger create <name> [flags]
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `-t, --template` | `go` | Template type: `go`, `shell`, or `python` |
+| `-t, --template` | `go` | Template type: `go`, `shell`, `python`, or `javascript` (`js`) |
 
 **Templates:**
 - **go** — compiled Go binary with HTTP server, health endpoint, signal handling
 - **shell** — lightweight shell script with curl + jq for PCE API calls
 - **python** — Python 3 with the [illumio](https://pypi.org/project/illumio/) SDK pre-installed
+- **javascript** — Node.js with no dependencies (built-in `https` module), HTTP server with health endpoint
 
 **Example:**
 ```bash
@@ -93,7 +95,7 @@ plugger install plugin.yaml
 
 ### `plugger install`
 
-Install a plugin from a manifest file, URL, or container image.
+Install a plugin from the registry, a manifest file, a URL, or a container image.
 
 ```bash
 plugger install <source> [flags]
@@ -107,6 +109,7 @@ plugger install <source> [flags]
 
 **Sources:**
 ```bash
+plugger install pce-health-monitor                      # Name in a configured registry
 plugger install ./plugin.yaml                           # Local file
 plugger install https://example.com/plugin.yaml         # Remote URL
 plugger install ghcr.io/org/my-plugin:v1.0              # Container image
@@ -119,6 +122,8 @@ plugger install ghcr.io/org/my-plugin:v1.0              # Container image
 4. Validates required config variables
 5. Saves plugin state
 
+Fails if a plugin of that name is already installed. To move an installed plugin to a new version use [`plugger upgrade`](#plugger-upgrade); to change its settings use [`plugger config`](#plugger-config).
+
 ---
 
 ### `plugger uninstall`
@@ -129,7 +134,7 @@ Remove a plugin and its container.
 plugger uninstall <name>
 ```
 
-Stops and removes the container, then deletes the plugin from the store.
+Deletes the plugin from the store, then stops and removes its container. With `plugger run` active, the daemon does not bring the plugin back.
 
 ---
 
@@ -194,13 +199,14 @@ Alias: `plugger ls`
 
 ### `plugger status`
 
-Show detailed status of a plugin.
+Show the Plugger overview, or the detailed status of one plugin.
 
 ```bash
-plugger status <name>
+plugger status              # overview: PCE, data directory, counts, one line per plugin
+plugger status <name>       # detail for one plugin
 ```
 
-Displays: plugin info, container state, ports, volumes, environment variables, metadata, and errors.
+With a name it displays: plugin info, container state, ports, volumes, environment variables, metadata, and errors.
 
 ---
 
@@ -293,25 +299,40 @@ plugger search ai             # Find AI-related plugins
 
 ### `plugger outdated`
 
-Check installed plugins against registry versions.
+Check installed plugins against the registry.
 
 ```bash
-plugger outdated
+plugger outdated [--pull]
 ```
 
-Shows plugins that have newer versions available in the registry.
+**Flags:**
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--pull` | `false` | Also pull each installed image and report those whose digest changed (catches a moved `:latest` tag) |
+
+Lists the plugins whose registry version differs from the installed one and the registry plugins that are not installed yet. It also says when a newer Plugger release is available.
 
 ---
 
 ### `plugger upgrade`
 
-Upgrade a plugin to the latest version from the registry.
+Reinstall a plugin from the registry at its current registry version.
 
 ```bash
 plugger upgrade <plugin>
+plugger upgrade --all        # every plugin whose registry version differs
 ```
 
-Pulls the latest image, stops the running container, updates the manifest, and restarts.
+**Flags:**
+
+| Flag | Description |
+|------|-------------|
+| `--all` | Upgrade all plugins that have a different version in the registry |
+
+Pulls the image named in the registry and reads the manifest and metadata from it. Your settings and the enabled state are kept. A plugin that was running is stopped and started on the new image; a stopped plugin stays stopped. The plugin must be in a configured registry.
+
+Alias: `plugger reinstall`
 
 ---
 
@@ -325,7 +346,76 @@ plugger repo add <name> <url>                        # Add a custom registry
 plugger repo remove <name>                           # Remove a custom registry
 ```
 
+Aliases: `plugger repo ls`, `plugger repo rm`.
+
 The official registry (`illumio-community.github.io/illumio-plugger/registry.json`) is always present and cannot be removed.
+
+---
+
+### `plugger output`
+
+Manage the output channels that reports are routed to (Slack, Teams, email, webhook, Splunk). Outputs added here are stored in the data directory and merged with the `plugger.outputs` list in `config.yaml`.
+
+```bash
+plugger output add <name> --type <type> [flags]
+plugger output list
+plugger output remove <name>
+plugger output test <name> [--addr host:port]
+```
+
+**Flags of `output add`:**
+
+| Flag | Applies to | Description |
+|------|------------|-------------|
+| `--type` | all | `slack`, `teams`, `email`, `webhook` or `splunk` |
+| `--dry-run` | all | Log reports without sending |
+| `--severity`, `--plugins`, `--tags` | all | Filters (comma-separated); empty matches everything |
+| `--webhook` | slack, teams | Incoming webhook URL |
+| `--url`, `--method`, `--header Key=Value` | webhook | Target URL, HTTP method (default `POST`), headers (repeatable) |
+| `--smtp-host`, `--smtp-port`, `--smtp-user`, `--smtp-password-env`, `--from`, `--to` | email | SMTP server (port default `587`), the name of the env var holding the password, sender, recipients |
+| `--schedule`, `--aggregate` | email | Cron schedule for digest delivery; bundle reports into one digest |
+| `--hec-url`, `--hec-token-env`, `--index`, `--sourcetype`, `--tls-skip-verify` | splunk | HEC endpoint, the name of the env var holding the token, target index, sourcetype (default `plugger:report`), skip TLS verification |
+
+**Examples:**
+```bash
+plugger output add soc-slack --type slack --webhook https://hooks.slack.com/services/... --severity warning,critical
+plugger output list
+plugger output test soc-slack
+```
+
+A running `plugger run` loads its outputs once, when it starts. After `output add` or `output remove`, stop and start `plugger run` for the change to take effect; `plugger reload` does not reload outputs.
+
+`output test` asks the running dashboard to send a test report (default address `127.0.0.1:8800`). It speaks plain HTTP and sends no API key, so against a dashboard that serves HTTPS or has authentication enabled use the Send Test Message button on the dashboard's `/reports` page instead.
+
+---
+
+### `plugger reload`
+
+Reload the configuration without stopping the orchestrator.
+
+```bash
+plugger reload
+```
+
+Sends SIGHUP to the running `plugger run` (found through `plugger.pid` in the data directory). It re-reads `config.yaml` and restarts every scheduled plugin with the new values, for example after changing the PCE connection. The dashboard stays up. Output channels are not reloaded.
+
+---
+
+### `plugger self-update`
+
+Update the `plugger` binary to the latest release.
+
+```bash
+plugger self-update [--force]
+```
+
+| Flag | Description |
+|------|-------------|
+| `--force` | Update even if already on the latest version, or when running a dev build |
+
+Downloads the release binary for this OS and architecture from GitHub, checks it against the published `SHA256SUMS`, and replaces the running binary. If Plugger was installed with Homebrew or a `.deb` / `.rpm` package, update it through that package manager instead.
+
+Alias: `plugger selfupdate`
 
 ---
 
@@ -413,17 +503,17 @@ plugger auth test-key <api-key>
 **Examples:**
 ```bash
 plugger auth test-key pk_soc_a1b2c3d4e5f6...
-# Valid: SOC Team
+# ✓ Valid: SOC Team
 #   Description: Security Operations
 #   Dashboard: true
 #   workload-isolator: write
 #   ai-security-report: read
 
 plugger auth test-key pk_invalid_xxx
-# Invalid: key not found
+# ✗ Invalid: key not found
 ```
 
-Exits with code 1 if the key is not found.
+Exits with code 1 if the key is not found. If auth is disabled, it says that every key is accepted and exits with code 0.
 
 ---
 

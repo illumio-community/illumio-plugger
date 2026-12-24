@@ -31,8 +31,8 @@ Plugger is an open-source Go CLI that manages PCE extensions as Docker container
 ## How It Works
 
 ```
-Step 1: Build
-  git clone https://github.com/illumio-community/illumio-plugger && make build
+Step 1: Install
+  brew install illumio-community/tap/plugger     # macOS; .deb, .rpm and binaries are on the releases page
 
 Step 2: Initialize
   plugger init          # creates ~/.plugger/config.yaml with PCE connection
@@ -44,7 +44,9 @@ Step 3: Install and run
 
 ---
 
-## Plugin Reference (20 plugins)
+## Plugin Reference (34 plugins)
+
+> Plugins marked **preview** or **example** in the registry may not have been tested against a live PCE or the target integration. The portal shows the maturity of each.
 
 ### Monitoring & Visibility
 
@@ -53,38 +55,52 @@ Step 3: Install and run
 | pce-health-monitor | Real-time PCE health dashboard — endpoint checks, CPU/memory/disk | Daemon + UI |
 | traffic-reporter | Interactive traffic flow analysis — top talkers, blocked flows, Sankey diagram | Daemon + UI |
 | policy-diff | Git-like policy change tracker — field-level diffs, user attribution, audit trail | Daemon + UI |
-| pce-events | PCE event fan-out — Slack, Teams, PagerDuty, Email, 15+ output adapters | Daemon + UI |
-| ven-fleet-manager | VEN fleet visibility — enforcement progress, compatibility, version distribution | Daemon + UI |
-| stale-workloads | Find offline, unresponsive, and traffic-silent workloads with optional cleanup | Daemon + UI |
+| pce-events | Real-time PCE event fan-out — Slack, Teams, PagerDuty, Email, 15+ outputs | Daemon + UI |
+| ven-fleet-manager | VEN fleet visibility — enforcement progress, compatibility, version distribution, upgrade readiness | Daemon + UI |
+| pce-expiry-watch | Warns before PCE service accounts, pairing keys, license, or TLS certificate expire — daily checks publish to the reporting bus | Cron |
+| stale-workloads | Find offline, unresponsive, and traffic-silent workloads — with optional cleanup | Daemon + UI |
+| network-discovery | Scan traffic for bare IPs, reverse-DNS, create unmanaged workloads | Daemon + UI |
+| pqc-scout | Post-quantum crypto status per workload — probes TLS/SSH/IKE listeners with quantum-sniffer or ingests its captures, writes a custom `pqc` label (dry run by default) | Daemon + UI |
 
 ### AI & Security Analysis
 
 | Plugin | Description | Mode |
 |--------|-------------|------|
-| ai-security-report | AI posture scoring across 10 categories — NIST CSF/PCI-DSS mapping, heatmap, roadmap | Daemon + UI |
-| ai-assisted-rules | Policy advisor — blocked traffic analysis, tiered rule generation, LLM recommendations | Daemon + UI |
-| pce-posture-report | Enforcement/label/policy coverage scoring — HTML+JSON output | Cron |
-| app-dependency-intel | Application dependency graph — blast radius, SPOF detection, resiliency scoring | Daemon + UI |
+| ai-security-report | AI-powered security posture scoring across 10 categories — NIST/PCI mapping, heatmap, roadmap | Daemon + UI |
+| ai-assisted-rules | Policy advisor — blocked traffic analysis, tiered rule generation, label gap detection, LLM recommendations | Daemon + UI |
+| pce-posture-report | Enforcement coverage, label coverage, policy rules scoring — HTML+JSON output | Cron |
+| app-dependency-intel | Application dependency graph — blast radius, SPOF detection, resiliency scoring, D3.js visualization | Daemon + UI |
+| vmaps-handler | Import vulnerability scans into PCE vmaps — Nessus, Qualys, Tenable, Rapid7 (Qualys-compatible export) | Daemon + UI |
 
 ### Policy Management
 
 | Plugin | Description | Mode |
 |--------|-------------|------|
-| policy-resolver | Resolve label-based policy to IP-level firewall rules — searchable dashboard, JSON export | Daemon + UI |
+| policy-resolver | Resolve label-based policy to IP-level firewall rules — JSON export, searchable dashboard | Daemon + UI |
+| usage-explorer | Where and how every label, label group, service and IP list is used — workloads, rules with numbers, boundaries, pairing profiles, unused objects | Daemon + UI |
+| rule-hit-count | Per-rule hit counts from the PCE's Rule Hit Count report — never-hit / idle / active rules, per-day history beyond the PCE's 90 days, rule-set breakdown, digest to outputs | Daemon + UI |
 | rule-scheduler | Time-based rule scheduling — business hours, maintenance windows, weekend lockdowns | Daemon + UI |
-| workload-isolator | Webhook-triggered workload quarantine — EDR/SOAR integration, TTL auto-release | Daemon + UI |
-| policy-gitops | Policy-as-code — YAML sync to Git with drift detection and PR-based change control | Daemon + UI |
-| policy-workflow | Approval workflow engine — multi-stage pipelines, Slack/ServiceNow integration | Daemon + UI |
+| workload-isolator | Webhook-triggered workload quarantine — EDR/SOAR integration, TTL auto-release, audit trail | Daemon + UI |
+| policy-gitops | Policy-as-code — sync rulesets/IP lists/services as YAML to Git with drift detection | Daemon + UI |
+| policy-workflow | Approval workflow engine — multi-stage pipelines, Slack/ServiceNow integration, audit log | Daemon + UI |
+| policy-backup | Snapshot PCE policy objects and workload inventory to versioned JSON backups, diff over time, restore to draft with guarded preview | Daemon + UI |
 
 ### Integrations
 
 | Plugin | Description | Mode |
 |--------|-------------|------|
 | palo-alto-dag-sync | Sync Illumio labels to Palo Alto Dynamic Address Groups via PAN-OS XML API | Daemon + UI |
-| ztna-sync | Sync workloads to ZTNA apps — Zscaler ZPA, Netskope NPA, Cloudflare Access, Cisco | Daemon + UI |
+| ztna-sync | Sync workloads to ZTNA apps — Zscaler ZPA, Netskope NPA, Cloudflare Access, Cisco Secure Access | Daemon + UI |
 | infoblox-ipam-sync | Bi-directional sync between Illumio labels and Infoblox extensible attributes | Daemon + UI |
-| remedy-cmdb-sync | Sync BMC Helix/Remedy CMDB CIs to Illumio labels — analytics and sync modes | Daemon + UI |
-| ad-label-sync | Discover AD computers via LDAP, map OU/group/location to Illumio labels | Daemon + UI |
+| remedy-cmdb-sync | Sync BMC Helix/Remedy CMDB CIs to Illumio labels — analytics mode for feasibility testing | Daemon + UI |
+| ad-label-sync | Discover AD computers via LDAP, map OU/group/location attributes to Illumio labels | Daemon + UI |
+| fortigate-sync | Sync to FortiGate via RSSO + REST API | Daemon + UI |
+| vcenter-sync | Bi-directional VMware vCenter sync | Daemon + UI |
+| dragos-sync | Sync OT/ICS asset inventory from the Dragos Platform to labeled unmanaged workloads | Daemon + UI |
+| nozomi-sync | Sync OT/ICS/IoT asset inventory from Nozomi Networks (Vantage or Guardian) to labeled unmanaged workloads | Daemon + UI |
+| meraki-sync | Import Cisco Meraki clients as labeled unmanaged workloads for IoT/BYOD/branch visibility (dry-run by default) | Daemon + UI |
+| ise-sync | Mirror Cisco ISE TrustSec context (SGTs and host IP-SGT mappings) into Illumio as labels and unmanaged workloads (read-only on ISE, dry-run by default) | Daemon + UI |
+| flowpilot | Collect NetFlow/IPFIX/sFlow/text flows to the PCE with an ingestion-health dashboard and silent-exporter alerts (preview) | Daemon + UI |
 
 ---
 
@@ -130,4 +146,4 @@ Plugins are standard Docker containers with a `plugin.yaml` manifest. Publish to
 ---
 
 *Plugger is an open-source Illumio community project, created by Alex Goller.*
-*MIT License — contributions welcome.*
+*Apache-2.0 License — contributions welcome.*

@@ -39,9 +39,10 @@ On each cron trigger, `pce-posture-report`:
 3. Writes a timestamped **HTML** report (self-contained, inline CSS, no
    external assets or JS) and a timestamped **JSON** report to `/data`, then
    refreshes `posture_latest.html` / `posture_latest.json` symlinks.
-4. Publishes a short Markdown summary (score, workload/managed counts) to
-   plugger's configured output channels (Slack/email/webhook), tagged
-   `posture`, `compliance`, `score`.
+4. Publishes a short Markdown summary (score, workload/managed counts,
+   enforcement modes, fully labeled count, active rules) to plugger's
+   configured output channels (Slack/email/webhook), tagged `posture`,
+   `compliance`, `score`.
 5. Exits. There is no dashboard, no HTTP server, and no long-running process
    — the container starts, runs once, and stops until the next cron trigger.
 
@@ -62,7 +63,7 @@ needing PCE access.
 - The API credential needs read access to workloads, labels, rulesets, IP
   lists, and services (a read-only or global-org-owner role is sufficient).
 - A `/data` volume for the plugin to write reports into (plugger creates this
-  automatically under `{dataDir}/volumes/pce-posture-report/`).
+  automatically as `{dataDir}/volumes/pce-posture-report/data/`).
 
 Install like any other plugin:
 
@@ -79,13 +80,7 @@ Every environment variable declared in `plugin.yaml` / `.plugger/metadata.yaml`:
 
 | Variable | Default | Type | Description |
 |----------|---------|------|-------------|
-| `PCE_TLS_SKIP_VERIFY` | `true` | bool | Skip TLS certificate verification |
-
-**Note:** this variable is declared in the plugin manifest but is **not
-currently read by `main.py`** — `get_pce()` calls
-`pce.set_tls_settings(verify=False)` unconditionally, so TLS verification is
-always skipped regardless of this setting. Setting it to `false` has no
-effect on the current code.
+| `PCE_TLS_SKIP_VERIFY` | `true` | bool | Skip TLS certificate verification for PCE API calls. Set to `false` to verify the certificate |
 
 PCE connection credentials (`PCE_HOST`, `PCE_PORT`, `PCE_ORG_ID`,
 `PCE_API_KEY`, `PCE_API_SECRET`) are injected by plugger automatically and
@@ -148,9 +143,7 @@ summary via `plugger_report.publish_report()` to whatever output channels
 plugger has configured (Slack, email, webhook), with `severity` set to
 `info` (score ≥ 75), `warning` (score ≥ 50), or `critical` (below 50). This
 call is a silent no-op if plugger hasn't injected `PLUGGER_URL` (e.g. when
-running the container standalone outside plugger). See
-[Notes / limits](#notes--limits) for a caveat about what's actually in that
-summary today.
+running the container standalone outside plugger).
 
 ## Usage
 
@@ -159,14 +152,16 @@ schedule. To read a report:
 
 ```bash
 # Latest HTML report (self-contained, open directly in a browser)
-open {dataDir}/volumes/pce-posture-report/posture_latest.html
+open {dataDir}/volumes/pce-posture-report/data/posture_latest.html
 
 # Latest JSON (for scripting / trending over time)
-cat {dataDir}/volumes/pce-posture-report/posture_latest.json | jq .score
+cat {dataDir}/volumes/pce-posture-report/data/posture_latest.json | jq .score
 ```
 
-To change how often it runs, edit the `cron` expression in `plugin.yaml`
-(standard 5-field cron syntax) and reinstall/restart the plugin.
+How often it runs is set by the `cron` expression in `plugin.yaml` (standard
+5-field cron syntax). Plugger reads the schedule from the manifest it stored
+when the plugin was installed, so a restart does not pick up an edited
+`plugin.yaml`.
 
 To trigger an ad-hoc run outside the schedule, run the image directly with
 PCE credentials in the environment:
@@ -176,7 +171,7 @@ docker run --rm \
   -e PCE_HOST=poc3.illum.io -e PCE_PORT=8443 -e PCE_ORG_ID=1 \
   -e PCE_API_KEY=... -e PCE_API_SECRET=... \
   -v $(pwd)/data:/data \
-  pce-posture-report:latest
+  ghcr.io/illumio-community/plugger-pce-posture-report:latest
 ```
 
 (This bypasses plugger, so `PLUGGER_URL` won't be set and the output-channel
@@ -191,8 +186,6 @@ publish step will silently no-op — you'll still get the HTML/JSON files.)
 | Empty or all-zero report (`total_workloads: 0`) | API credential lacks read access to `/workloads`, or the org genuinely has no workloads; check credential scope/role |
 | Score always `0` | Confirm `total_workloads > 0` — the scoring formula short-circuits to 0 when there are no workloads |
 | More than 10,000 workloads in the org | `/workloads` is fetched as a single page (`max_results=10000`) with no pagination loop — counts will silently be truncated to the first page returned |
-| Slack/email summary shows 0 for enforcement/labels/active rules even though the HTML report looks correct | Known key-mismatch in the summary body construction (see [Notes / limits](#notes--limits)) — the score and workload/managed counts in the summary are accurate; the rest of the one-line breakdown isn't. Read the HTML/JSON report in `/data` for correct figures |
-| `PCE_TLS_SKIP_VERIFY=false` doesn't enforce TLS verification | The variable isn't wired up in current code — TLS verification is always skipped (see [Configuration](#configuration)) |
 
 ## Notes / limits
 
@@ -200,21 +193,6 @@ publish step will silently no-op — you'll still get the HTML/JSON files.)
   `max_results=10000` and no pagination — PCEs with more than 10,000
   workloads will get an incomplete/truncated count in every metric derived
   from the workload list.
-- **`PCE_TLS_SKIP_VERIFY` is not actually consulted.** `get_pce()` hardcodes
-  `verify=False`. The env var exists in the manifest but changing it has no
-  effect on the running code today.
-- **The published Slack/email/webhook summary has a key mismatch.** `main()`
-  builds the outbound report body from `report.get("enforcement", {})`,
-  `report.get("labels", {}).get("fully_labeled", 0)`, and
-  `report.get("policy", {}).get("active_rules", 0)` — but the actual `report`
-  dict returned by `analyze()` nests enforcement mode counts and
-  `fully_labeled` under `report["workloads"]`, and names the active-rule
-  count `rules_active` (not `active_rules`) under `report["policy"]`. As a
-  result, every published summary shows `0 full, 0 selective, 0 visibility,
-  0 idle`, `0 fully labeled`, and `0` active rules, regardless of the real
-  numbers. Only the posture score and the workload/managed totals in that
-  summary are correct. The HTML and JSON files written to `/data` are
-  unaffected and contain the accurate figures.
 - **`pending_changes` is a count delta, not a diff.** See
   [How it works](#how-it-works) — it can go negative and doesn't identify
   *which* rulesets changed.

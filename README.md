@@ -38,7 +38,7 @@ plugger install ai-security-report
 plugger run
 ```
 
-Dashboard opens at `http://localhost:8800`. Registry browser at `http://localhost:8800/registry`.
+Dashboard opens at `https://localhost:8800`, registry browser at `https://localhost:8800/registry`. `plugger init` generates a self-signed certificate, so the browser warns once; `plugger run` prints the exact address. For plain HTTP set `plugger.tls.enabled: false` in `~/.plugger/config.yaml` ([Dashboard TLS](docs/installation.md#dashboard-tls)).
 
 ---
 
@@ -49,7 +49,7 @@ Connects to your PCE, analyzes workload posture across 10 security dimensions, m
 
 ```bash
 plugger install ai-security-report && plugger run
-# Report appears at http://localhost:8800/ai-security-report
+# Report appears on the plugin's tile in the dashboard: Open UI
 ```
 
 ### Workload Isolator
@@ -140,7 +140,7 @@ plugger config traffic-reporter POLL_INTERVAL=7200 --restart      # Change a set
 plugger repo add myco https://internal.example.com/registry.json  # Custom registry
 ```
 
-The web dashboard at `http://localhost:8800/registry` lets you browse, filter, and install with one click.
+The dashboard's Registry page (`/registry`) lets you browse, filter, and install with one click.
 
 Custom registries: host a `registry.json` at any URL using the same format as the [official registry](https://illumio-community.github.io/illumio-plugger/registry.json).
 
@@ -152,11 +152,12 @@ Scaffold a new plugin in any supported language:
 
 ```bash
 plugger create -t python my-plugin     # Python (most existing plugins)
-plugger create -t go my-plugin         # Go with Illumio SDK
+plugger create -t go my-plugin         # Go (HTTP server, health endpoint)
 plugger create -t shell my-plugin      # Shell script
+plugger create -t javascript my-plugin # Node.js, no dependencies
 ```
 
-Each template includes a `plugin.yaml` manifest, health endpoint, Illumio credential injection, and a working Dockerfile. See [Plugin Development](docs/plugin-development.md).
+Each template includes a `plugin.yaml` manifest, Illumio credential injection, and a working Dockerfile; the Go and JavaScript templates also include a health endpoint. See [Plugin Development](docs/plugin-development.md).
 
 ---
 
@@ -198,12 +199,13 @@ The SDK fills it in and keeps it ticking. It is injected together with the theme
 
 ## Reporting & Outputs
 
-Plugins publish reports to a shared bus. Plugger routes to Slack, Teams, email, or webhooks.
+Plugins publish reports to a shared bus. Plugger routes to Slack, Teams, email, webhooks, or Splunk.
 
 ```bash
 plugger output add my-slack --type slack --webhook https://hooks.slack.com/...
 plugger output add my-teams --type teams --webhook https://outlook.office.com/...
 plugger output list
+# restart "plugger run" so it loads the new outputs, then:
 plugger output test my-slack
 ```
 

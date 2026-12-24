@@ -65,8 +65,8 @@ Each report is deleted from the PCE after download (`DELETE_PCE_REPORTS=false` k
 | `POLL_INTERVAL` | `86400` | Seconds between runs. The PCE aggregates per day, so daily is the useful minimum |
 | `LOOKBACK_DAYS` | `90` | Rolling window for totals / unused view (max 90 — PCE retention) |
 | `UNUSED_DAYS` | `30` | No hit for this many days ⇒ **idle**. Never hit at all ⇒ **never hit** |
-| `BACKFILL_DAYS` | `7` | Missing history days fetched per run, one PCE report each |
-| `REPORT_TIMEOUT` | `900` | Seconds to wait for the PCE to generate one report |
+| `BACKFILL_DAYS` | `7` | Missing history days fetched per run, one PCE report each (0–60; `0` = no per-day history) |
+| `REPORT_TIMEOUT` | `900` | Seconds to wait for the PCE to generate one report (minimum 30) |
 | `REPORT_INTERVAL_DAYS` | `7` | Digest cadence to plugger outputs (`0` = never) |
 | `DELETE_PCE_REPORTS` | `true` | Remove generated reports from the PCE after download |
 | `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS verification |

@@ -29,11 +29,16 @@ Everything is idempotent via `external_data_set=ise-sync` plus `external_data_re
 ## Enable it
 
 ```bash
-plugger install ise-sync
+plugger install ise-sync \
+  --env ISE_HOST=ise.example.com \
+  --env ISE_ERS_USER=ers-user \
+  --env ISE_ERS_PASSWORD="$(cat ise-ers-password.txt)"
 plugger run    # ise-sync is a daemon
 ```
 
-Set the connection details as environment variables:
+The three `--env` values are required: without them `plugger install ise-sync` stops with an error. If `plugger run` is already running, restart it after the install (for the packaged service: `sudo systemctl restart plugger`); a plugin installed while it runs is not started or supervised until then.
+
+The connection details are environment variables:
 
 | Env var | Notes |
 |---------|-------|
@@ -41,6 +46,8 @@ Set the connection details as environment variables:
 | `ISE_ERS_USER` | Required. ERS account |
 | `ISE_ERS_PASSWORD` | Required, secret. Masked in the dashboard and never logged |
 | `ISE_PORT` | Default `9060` |
+
+To change a setting later, use `plugger config ise-sync NAME=VALUE --restart` or the plugin's settings in the dashboard.
 
 PCE credentials are injected by plugger. The plugin is a daemon with a dashboard and a **Sync now** button, and re-syncs every `POLL_INTERVAL` seconds (6 hours by default).
 
@@ -53,7 +60,7 @@ PCE credentials are injected by plugger. The plugin is a daemon with a dashboard
 3. Check the **host IP-SGT workloads**: the /32 mappings that would become unmanaged workloads.
 4. Use **Sync now** after changing settings to refresh the plan.
 
-When it looks right, set `DRY_RUN=false` and let the next cycle (or **Sync now**) apply it.
+When it looks right, set `DRY_RUN=false` (`plugger config ise-sync DRY_RUN=false --restart`) and let the next cycle (or **Sync now**) apply it.
 
 ## Configuration
 
@@ -92,6 +99,10 @@ plugger:
       filter:
         plugins: [ise-sync]
 ```
+
+Outputs are loaded once, when `plugger run` starts: restart `plugger run` after adding one (`plugger reload` does not reload outputs).
+
+With TLS enabled, report publishing from plugins and `plugger output test` do not work, because both use plain HTTP. Set `plugger.tls.enabled: false` if you use the reporting framework ([Dashboard TLS](installation.md#dashboard-tls)). With `plugger.auth.enabled: true`, reports from plugins are answered 401. The sync itself does not depend on either.
 
 Verify with `plugger output test ise-slack`. A `splunk` output works the same way.
 

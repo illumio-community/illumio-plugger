@@ -21,8 +21,14 @@ To bump FlowPilot, change the default `FLOWPILOT_VERSION` in the Dockerfile (and
 ## Install
 
 ```bash
-docker build -t plugger-flowpilot:latest flowpilot/
 plugger install flowpilot
+```
+
+This installs the published image from the registry. To run a locally built image instead:
+
+```bash
+docker build -t plugger-flowpilot:latest flowpilot/
+plugger install flowpilot/plugin.yaml
 ```
 
 Then open the settings form, enable the collectors you need and point your exporters at the plugin's UDP port.
@@ -37,7 +43,7 @@ Then open the settings form, enable the collectors you need and point your expor
 | Unmanaged workloads | `UNMANAGED_ENABLED`, `UNMANAGED_DRY_RUN`, `UNMANAGED_NETWORKS`, `UNMANAGED_MIN_FLOWS`, `UNMANAGED_MAX_CREATES_PER_WINDOW`, `UNMANAGED_MAX_CREATES_PER_DAY`, `UNMANAGED_LABEL_RULES` (compact `cidr=key:value,...;...` or JSON) |
 | Alerts | `SILENT_EXPORTER_MINUTES` (15) |
 
-Each setting maps to `FLOWPILOT_<NAME>` (collector ports to `FLOWPILOT_<C>_PORTS`). FlowPilot validates the configuration at start; if it rejects a setting, its error (which names the variable) is shown as a red banner on the dashboard and the plugin reports unhealthy.
+Most settings map to `FLOWPILOT_<NAME>`. A collector is enabled by passing its port as `FLOWPILOT_<C>_PORTS`; `SILENT_EXPORTER_MINUTES` is passed as `FLOWPILOT_STATS_IDLE_WARN_SECONDS`; text-parser and unmanaged-workload settings are passed only when that feature is enabled. FlowPilot validates the configuration at start; if it rejects a setting, its error (which names the variable) is shown as a red banner on the dashboard and the plugin reports unhealthy.
 
 ## Dashboard
 
@@ -47,7 +53,7 @@ Served through plugger at `/plugins/flowpilot/ui/`:
 2. Flows per second chart (total plus one line per exporter), ranges 15m / 1h / 24h.
 3. Exporter table: status dot, address, protocol, last flow, flows/s with trend, templates, decode errors; datagrams rejected by an allow-list appear as their own row.
 4. Panels: uploads to the PCE, unmanaged workloads, ingestion.
-5. UDP container ports. Until plugger issue #43 (fixed host ports), check `plugger status flowpilot` for the mapped host port to point exporters at.
+5. UDP ports. Collector ports are published 1:1 on the plugger host (host port = container port), so point exporters at the plugger host on the configured port (`NETFLOW_PORT` etc.).
 
 ## Alerts
 

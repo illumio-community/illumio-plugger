@@ -17,7 +17,7 @@ intelligence.
 - [Idempotency & stale assets](#idempotency--stale-assets)
 - [Troubleshooting](#troubleshooting)
 - [Security notes](#security-notes)
-- [Limitations](#limitations)
+- [Limitations](#limitations-preview)
 
 ## What it does
 
@@ -87,9 +87,9 @@ Defaults (each Illumio label pulls from the first matching Nozomi field):
 
 | Illumio label | Nozomi source (candidate fields) |
 |---------------|----------------------------------|
-| `role` | `type`, `product_name`, `device_type` |
-| `loc` | `zone`, `site`, `zone_name` |
-| `env` | `level` (Purdue), `purdue_level` |
+| `role` | `type`, `product_name`, `device_type`, `role`, `asset_type` |
+| `loc` | `zone`, `site`, `zone_name`, `location` |
+| `env` | `level` (Purdue), `purdue_level`, `purdue` |
 | `vendor` (custom dimension) | `vendor`, `mac_vendor`, `manufacturer` |
 | `criticality` (custom dimension) | `criticality`, `risk`, `importance` |
 
@@ -112,6 +112,7 @@ Missing label **values** — and the custom `vendor` / `criticality`
 | `STALE_ACTION` | `report` | What to do when an asset leaves the leading system: `report` (flag only), `label` (mark `lifecycle=stale`), or `delete` (remove the unmanaged workload) |
 | `DEBUG` | `false` | Dump a raw asset + computed mapping in the dashboard |
 | `NOZOMI_TLS_SKIP_VERIFY` | `true` | Skip TLS verification for Nozomi |
+| `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS verification for the PCE |
 
 PCE credentials are injected by plugger.
 
@@ -144,7 +145,8 @@ so assets are **updated in place**, never duplicated. Assets that disappear from
 Nozomi are handled per **`STALE_ACTION`**:
 
 - `report` (default) — count/flag them in the dashboard only; you decide.
-- `label` — add a `lifecycle=stale` label (created if needed) so you can find
+- `label` — add a `lifecycle=stale` label (created if needed, which requires
+  `CREATE_LABELS=true`) so you can find
   or write policy for decommissioned assets, preserving their existing labels.
 - `delete` — remove the unmanaged workload from Illumio.
 
@@ -168,7 +170,7 @@ Nozomi are handled per **`STALE_ACTION`**:
   unmanaged workloads + labels; it only **deletes** workloads when you opt in
   with `STALE_ACTION=delete` (default `report` never deletes).
 
-## Limitations (v0.1.0, preview)
+## Limitations (preview)
 
 - **Untested against a live Nozomi Vantage/Guardian** — the field map is
   intentionally defensive and overridable; validate with `DRY_RUN` + `DEBUG`.

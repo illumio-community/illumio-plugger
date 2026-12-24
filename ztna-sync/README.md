@@ -9,8 +9,10 @@ Supports: **Zscaler ZPA** · **Netskope NPA** · **Cloudflare Access** · **Cisc
 ## Install
 
 ```bash
-plugger install ztna-sync
+plugger install ztna-sync --env ZTNA_PROVIDER=zscaler
 ```
+
+`ZTNA_PROVIDER` is required (`zscaler`, `netskope`, `cloudflare` or `cisco`); the install fails without it.
 
 ## How It Works
 
@@ -37,11 +39,11 @@ plugger install ztna-sync
 ### 1. Install and start in analytics mode
 
 ```bash
-plugger install ztna-sync
+plugger install ztna-sync --env ZTNA_PROVIDER=zscaler
 plugger start ztna-sync
 ```
 
-Open the dashboard to see all discovered applications with their IPs and ports.
+Open the plugin from the Plugger dashboard (Open UI) to see all discovered applications with their IPs and ports.
 
 ### 2. Review the application definitions
 
@@ -67,9 +69,10 @@ See the provider-specific sections below. Once configured, set `MODE=sync` to st
 | `SCAN_INTERVAL` | `3600` | Seconds between sync cycles (default: 1 hour) |
 | `GROUP_BY` | `app,env` | Comma-separated label keys to group applications by |
 | `NAMING_PATTERN` | `{app}-{env}` | Template for ZTNA application names (uses label values) |
-| `PORT_SOURCE` | `traffic` | Where to discover ports: `traffic` (from flow data) or `policy` |
+| `PORT_SOURCE` | `traffic` | Where to discover ports: `traffic` (from flow data). `policy` is not used by the plugin at present — any value other than `traffic` turns port discovery off |
 | `LOOKBACK_HOURS` | `168` | Hours of traffic history to analyze for port discovery (default: 7 days) |
 | `LABEL_FILTER` | _(empty)_ | JSON object to filter which workloads to include |
+| `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS certificate verification for the PCE |
 
 ### Label Filter Examples
 
@@ -111,8 +114,10 @@ For each application group, the plugin creates a ZTNA application with:
 
 - **Name**: `illumio-{naming_pattern}` (e.g., `illumio-hrapp-prod`)
 - **Server IPs**: All workload IPs in the group
-- **TCP Ports**: All TCP ports observed in allowed traffic to those workloads
-- **UDP Ports**: All UDP ports observed in allowed traffic to those workloads
+- **TCP Ports**: All TCP ports observed in allowed or potentially blocked traffic to those workloads
+- **UDP Ports**: All UDP ports observed in allowed or potentially blocked traffic to those workloads
+
+Port discovery looks at the last `LOOKBACK_HOURS` of traffic, up to 50,000 flows. If no ports were found, the application is still created or updated with a placeholder: ZPA `tcpPortRanges: ["0", "0"]` (whenever there are no TCP ports), Netskope and Cisco `443/tcp`, Cloudflare an empty destination list.
 
 Applications are matched by name — if `illumio-hrapp-prod` already exists on the ZTNA platform, it's updated instead of duplicated.
 
@@ -156,8 +161,8 @@ ZPA_CLIENT_ID=your-client-id
 ZPA_CLIENT_SECRET=your-client-secret
 ZPA_CUSTOMER_ID=123456789
 ZPA_VANITY_DOMAIN=myorg                 # For OneAPI auth (leave empty for legacy)
-ZPA_CLOUD=PRODUCTION                     # PRODUCTION | BETA | GOV | GOVUS | ZPATWO
-ZPA_CONNECTOR_GROUP_ID=abc-def-123       # Pre-existing App Connector Group
+ZPA_CLOUD=PRODUCTION                     # Not used by the plugin at present (see ZPA Cloud Endpoints)
+ZPA_CONNECTOR_GROUP_ID=abc-def-123       # Sent as the segment's serverGroups id
 ```
 
 ### What Gets Created on ZPA
@@ -169,7 +174,7 @@ Application Segment: "illumio-hrapp-prod"
 ├── domainNames: ["10.0.1.5", "10.0.1.6", "10.0.2.1"]
 ├── tcpPortRanges: ["443", "443", "5432", "5432", "8080", "8080"]
 ├── udpPortRanges: []
-├── segmentGroupId: (linked to connector group)
+├── serverGroups: [{id: ZPA_CONNECTOR_GROUP_ID}]   (only when the variable is set)
 ├── enabled: true
 ├── bypassType: NEVER
 └── healthReporting: ON_ACCESS
@@ -177,12 +182,12 @@ Application Segment: "illumio-hrapp-prod"
 
 ### ZPA Cloud Endpoints
 
-| Cloud | Auth URL | API URL |
-|-------|----------|---------|
-| PRODUCTION | `{vanity}.zslogin.net` | `api.zsapi.net` |
-| BETA | `{vanity}.zsloginbeta.net` | `api.beta.zsapi.net` |
-| GOV | `{vanity}.zslogingov.net` | `api.gov.zsapi.net` |
-| GOVUS | `{vanity}.zslogingovus.net` | `api.govus.zsapi.net` |
+`ZPA_CLOUD` is not used by the plugin at present. The endpoints are fixed:
+
+| Auth | Auth URL | API URL |
+|------|----------|---------|
+| OneAPI (`ZPA_VANITY_DOMAIN` set) | `{vanity}.zslogin.net` | `api.zsapi.net` |
+| Legacy (`ZPA_VANITY_DOMAIN` empty) | `config.private.zscaler.com/signin` | `config.private.zscaler.com` |
 
 ---
 
@@ -276,11 +281,11 @@ For each application group, a `self_hosted` application with private destination
 Application: "illumio-hrapp-prod"
 ├── type: self_hosted
 ├── domain: hrapp-prod.internal
-├── destinations:
+├── destinations:        (every IP of the group × every port of the group)
 │   ├── {type: "private", cidr: "10.0.1.5/32", l4_protocol: "tcp", port_range: "443"}
+│   ├── {type: "private", cidr: "10.0.1.5/32", l4_protocol: "tcp", port_range: "5432"}
 │   ├── {type: "private", cidr: "10.0.1.5/32", l4_protocol: "tcp", port_range: "8080"}
 │   ├── {type: "private", cidr: "10.0.1.6/32", l4_protocol: "tcp", port_range: "443"}
-│   ├── {type: "private", cidr: "10.0.2.1/32", l4_protocol: "tcp", port_range: "5432"}
 │   └── ...
 └── session_duration: 24h
 ```
@@ -289,7 +294,7 @@ Application: "illumio-hrapp-prod"
 
 - Private destinations require a **Cloudflare Tunnel** connected to the network where Illumio workloads live
 - Users must have the **WARP client** installed to access private applications
-- Cloudflare limits destinations per application — large groups may need to be split
+- The plugin sends at most 100 destinations per application (every IP × every port, in that order); destinations beyond 100 are dropped — split large groups with `GROUP_BY` or `LABEL_FILTER`
 - Access Policies (who can access) must be configured separately in the Cloudflare dashboard after apps are created
 
 ---
@@ -352,7 +357,6 @@ Private Resource: "illumio-hrapp-prod"
 | Workload IPs | `domainNames` array | `host` field | `destinations[].cidr` | `destinationAddr` array |
 | TCP ports (from traffic) | `tcpPortRanges` | `protocols[].port` (type:tcp) | `destinations[].port_range` | `protocolPorts[].ports` (TCP) |
 | UDP ports (from traffic) | `udpPortRanges` | `protocols[].port` (type:udp) | `destinations[].port_range` (l4:udp) | `protocolPorts[].ports` (UDP) |
-| Ruleset scope | Segment Group | _(flat)_ | _(flat)_ | Resource Group |
 
 ### Naming Convention
 
@@ -372,8 +376,8 @@ The prefix ensures the plugin can identify its own applications for updates with
 The dashboard shows:
 
 - **Stats**: Total applications, IPs, ports, workloads discovered
-- **Provider status**: Connected, configured, incomplete config, sync results
-- **Application table**: Every application definition with labels, IPs (expandable), ports, workload count
+- **Provider status**: not configured, configured, incomplete config, or synced (N ok, M errors)
+- **Application table**: Every application definition with labels, IPs (the first 5, then a +N count), ports, workload count
 - **Search**: Filter applications by name, label, or IP
 - **JSON export**: Copy all application definitions as JSON for manual review or scripting
 - **Sync status column**: Shows created/updated/error per application (sync mode only)
@@ -397,7 +401,7 @@ Review the dashboard. Verify:
 
 ### Step 2: Dry Run (with ZTNA credentials)
 
-Add your ZTNA credentials but keep `MODE=analytics`. The dashboard will show "configured" status, confirming credentials work, but nothing is pushed.
+Add your ZTNA credentials but keep `MODE=analytics`. The dashboard will show "configured" status, meaning the required variables are set; nothing is pushed. No ZTNA API call is made in analytics mode, so the credentials are first used — and first checked — in sync mode.
 
 ### Step 3: Sync
 
@@ -427,14 +431,14 @@ With `SCAN_INTERVAL=3600` (default), the plugin re-syncs every hour:
 | GET | `/` | Dashboard |
 | GET | `/healthz` | Health check |
 | GET | `/api/state` | Full state: applications, summary, sync results |
-| POST | `/api/scan` | Trigger immediate scan/sync |
+| POST | `/api/scan` | Request a scan/sync; the poller picks it up within about a minute |
 
 ## Features
 
 - Multi-provider: Zscaler ZPA, Netskope NPA, Cloudflare Access, Cisco Secure Access
 - Analytics mode for safe preview before any sync
 - Configurable label grouping (`GROUP_BY`) and naming (`NAMING_PATTERN`)
-- Port discovery from PCE traffic data or policy rules
+- Port discovery from PCE traffic data
 - Label-based filtering to sync only specific apps/environments
 - Idempotent sync — creates new, updates existing (matched by `illumio-` prefix name)
 - Dashboard with full application table, IP/port visibility, sync status

@@ -1,8 +1,8 @@
 # Policy Diff
 
 Git-like policy change tracker for Illumio PCE. Compares draft vs active
-policy across rulesets, IP lists, services, label groups, virtual services,
-and firewall settings, showing field-level diffs with user attribution.
+policy across rulesets, IP lists, services, label groups and virtual
+services, showing field-level diffs with user attribution.
 
 ## Install
 
@@ -22,7 +22,8 @@ Snapshots and event history are persisted to the `/data` volume.
 
 ## Features
 
-- Tracks rulesets, IP lists, services, label groups, virtual services, and firewall settings
+- Tracks rulesets, IP lists, services, label groups and virtual services
+- Firewall settings are fetched but not diffed: the comparison only handles list responses, and a response that is not a list is treated as empty
 - Field-level diffs between draft and active policy
 - Snapshot history with content hashing for change detection
 - User attribution via PCE audit events

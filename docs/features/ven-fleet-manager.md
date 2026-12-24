@@ -1,6 +1,6 @@
 # VEN Fleet Manager
 
-**Status:** Proposed
+**Status:** Shipped as the `ven-fleet-manager` plugin (this document is the original proposal)
 **Priority:** High — biggest operational pain at scale
 **Complexity:** Medium
 **Dependencies:** PCE workloads/VEN API only

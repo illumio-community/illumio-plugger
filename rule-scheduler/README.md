@@ -51,7 +51,7 @@ which ruleset and when.
   plugger install rule-scheduler
   ```
 
-  Then browse to the plugin's dashboard port (8080) and add a schedule.
+  Then open the plugin from the Plugger dashboard (Open UI) and add a schedule.
   Targets are picked from a **live list of draft rulesets** fetched from your
   PCE — no manual HREF lookup needed for ruleset-level schedules.
 
@@ -61,10 +61,15 @@ which ruleset and when.
 |----------|---------|-------------|
 | `CHECK_INTERVAL` | `120` | Seconds between schedule evaluation cycles |
 | `TZ` | `UTC` | Timezone used for day/time-of-day comparisons (IANA name, e.g. `America/New_York`, `Europe/Berlin`) |
-| `PCE_TLS_SKIP_VERIFY` | `true` | Declared in the plugin manifest, but **not currently read by the code** — see [Notes & limitations](#notes--limitations) |
+| `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS certificate verification for the PCE (`1`, `true` or `yes` = skip; any other value verifies) |
 
 PCE credentials (`PCE_HOST`, `PCE_PORT`, `PCE_ORG_ID`, `PCE_API_KEY`,
 `PCE_API_SECRET`) are injected by plugger and are not configured here.
+
+Three more variables choose where schedules are loaded from —
+`SCHEDULES_YAML`, `SCHEDULES_FILE` and `SCHEDULES`; see
+[Storage & load order](#storage--load-order). They are read by the code but
+not declared in the plugin manifest.
 
 **Volume**
 
@@ -116,8 +121,8 @@ edited schedules through the dashboard — see
 
 ### Evaluation
 
-Every `CHECK_INTERVAL` seconds (and immediately after any dashboard edit),
-`run_check()`:
+Every `CHECK_INTERVAL` seconds (and immediately after a schedule is added,
+edited or enabled), `run_check()`:
 
 1. Reloads schedules from storage.
 2. For each **enabled** schedule, determines whether the current time is
@@ -150,7 +155,8 @@ all schedules in one plugin instance share the same `TZ`.
 
 ### Dashboard
 
-The dashboard (port 8080, path `/`) shows:
+The dashboard (container port 8080, path `/` — open it from the Plugger
+dashboard with Open UI) shows:
 
 - **Stats** — total schedules, how many are enabled, how many are currently
   in-window, and total recorded changes.
@@ -164,10 +170,10 @@ The dashboard (port 8080, path `/`) shows:
   target name, action, and which schedule triggered it.
 - A live clock and the configured `TZ`.
 
-Toggling a schedule **off**, or **deleting** one, prompts for what to do
-with its current targets: re-enable them, force-disable them, or leave them
-as-is. Toggling a schedule **on** triggers an immediate reconciliation
-instead of waiting for the next poll.
+Toggling a schedule **off** prompts for what to do with its current targets:
+re-enable them, force-disable them, or leave them as-is. **Deleting** one
+offers re-enable or leave as-is. Toggling a schedule **on** triggers an
+immediate reconciliation instead of waiting for the next poll.
 
 ### API endpoints
 
@@ -189,7 +195,7 @@ Schedules are addressed by **array index**, not a stable ID — see
 
 | Symptom | Likely cause / fix |
 |---------|--------------------|
-| "Target Rulesets" picker is empty | The PCE API key lacks read access to `/sec_policy/draft/rule_sets`, or the PCE is unreachable — check `/api/status`'s `error`/`pce_status` fields and container logs |
+| "Target Rulesets" picker is empty | The PCE API key lacks read access to `/sec_policy/draft/rule_sets`, or the PCE is unreachable — check the container logs (`plugger logs rule-scheduler`); the `error` and `pce_status` fields of `/api/status` do not reflect PCE failures (`pce_status` reads `connected` after every completed check) |
 | A dashboard edit seems to "revert" after a while | A `schedules.yaml` file exists under `/data` and is taking priority over your JSON-saved edits on every reload — remove the YAML file, or manage schedules exclusively via one source (dashboard/JSON, or YAML) |
 | Targets never revert when leaving the window | `action_outside` is set to empty ("No action") for that schedule — pick `enable` or `disable` explicitly if you want the opposite state enforced outside the window |
 | Nothing changes even though the window looks right | Check `TZ` — comparisons use the container's local time, so a mismatched timezone will shift when windows actually open/close |
@@ -198,9 +204,6 @@ Schedules are addressed by **array index**, not a stable ID — see
 
 ## Notes & limitations
 
-- **`PCE_TLS_SKIP_VERIFY` is not wired up** — the PCE client currently calls
-  `pce.set_tls_settings(verify=False)` unconditionally, so TLS certificate
-  verification is always disabled regardless of this variable's value.
 - **No stable schedule IDs** — the API and dashboard both reference schedules
   by their position in the list. There's no locking around the
   load-modify-save cycle for schedule storage, so concurrent edits from
@@ -211,6 +214,7 @@ Schedules are addressed by **array index**, not a stable ID — see
   surfaces rulesets; individual-rule schedules must be created or edited
   through the API.
 - **History is capped** at the last 100 recorded changes.
-- The dashboard footer's displayed check interval is a fixed label in the
-  page's JavaScript and does not reflect a custom `CHECK_INTERVAL` value —
-  it's cosmetic only; the poller itself does honor `CHECK_INTERVAL`.
+- The dashboard footer always says "checking every 60s". That is a fixed
+  label in the page's JavaScript; it matches neither the default (`120`) nor
+  a custom `CHECK_INTERVAL` value. It's cosmetic only; the poller itself does
+  honor `CHECK_INTERVAL`.

@@ -5,8 +5,8 @@ Groups (DAGs)** by registering IP-to-tag mappings via the PAN-OS User-ID
 XML API — so PAN-OS/Panorama firewall policy stays current as Illumio
 labels change, with no manual address-group maintenance.
 
-> **Note on maturity**: this plugin ships as `production` in the registry,
-> but the integration logic has not yet been validated end-to-end against
+> **Note on maturity**: this plugin ships as `preview` in the registry:
+> the integration logic has not yet been validated end-to-end against
 > a live PAN-OS firewall or Panorama instance. Run it in **dry-run mode**
 > first (see below) and validate tag output before pointing it at a real
 > firewall.
@@ -156,7 +156,8 @@ Each sync cycle:
    history chart.
 
 The poller runs this cycle every `SYNC_INTERVAL` seconds in a background
-thread; one sync also always runs immediately at container startup.
+thread. At container startup two syncs run at the same time: the poller's
+first cycle and a direct call.
 
 Sync state (`sync_state`) is kept **in memory only** — it resets on
 container restart. There is no persistent volume for this plugin.
@@ -171,12 +172,14 @@ Open the plugin's UI port (proxied by the plugger dashboard) to see:
   (`connected`, `dry-run (no PALO_HOST)`, or an error string) and a
   **Sync Now** button.
 - **Stat tiles** — workloads synced, IPs registered, unique tags, total
-  syncs since startup.
+  syncs since startup. "Workloads synced" counts interface addresses: a
+  workload with several addresses is counted once per address.
 - **Tags by IP Count** — horizontal bar chart of the top tags by number
   of IPs carrying them.
 - **Sync History** — line chart of IPs and tags registered over the
   last 20 sync cycles.
-- **Tag Registry** — full list of active tags with their IP counts.
+- **Tag Registry** — the top 15 tags by IP count (the same set as the
+  chart). `/api/sync` returns the top 50 in `tag_summary`.
 
 The dashboard polls `/api/sync` every 30 seconds for fresh data.
 

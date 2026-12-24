@@ -93,3 +93,7 @@ never runs (the container test silently did not start). Remove and recreate the 
 
 - A test that compares fixture timestamps with the real clock must build the fixture from `datetime.now()`, never from a fixed date: the stale-workloads suite passed on the day it was written and failed in CI eight days later.
 - Check the CI result of a commit before tagging a release on top of it.
+- Never pass text with backticks through an unquoted heredoc (`<<EOF`): the shell runs each backticked span. On
+  2026-12-24 documentation text in such a heredoc executed `plugger reload` and `plugger run` against the live local
+  daemon (all plugins restarted, PID file overwritten, plugin states left as stopped). Always quote the delimiter
+  (`<<'EOF'`) or write the file with the editor tool.

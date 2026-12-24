@@ -1,6 +1,6 @@
 # Application Dependency Intelligence
 
-**Status:** Proposed (redesigned)
+**Status:** Shipped as the `app-dependency-intel` plugin (this document is the original proposal)
 **Priority:** High — fills a gap Illumio doesn't cover today
 **Complexity:** Medium-High
 **Dependencies:** PCE traffic flows API, workloads API

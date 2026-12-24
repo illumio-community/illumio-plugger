@@ -99,8 +99,9 @@ Each poll cycle evaluates every workload against these signals:
   source or destination. Any workload not in that set is flagged
   `no traffic` (severity raised to `warning` if it was still `info`).
   If the query fails (the PCE rejects concurrent async queries when several
-  plugins start at once, for example) it is retried `TRAFFIC_RETRIES` times
-  with backoff; if it still fails the cycle runs **without** the traffic
+  plugins start at once, for example) it is attempted up to
+  `TRAFFIC_RETRIES` times with backoff; if it still fails the cycle runs
+  **without** the traffic
   check — nothing is flagged `no traffic`, the log shows the real error with
   its cause, the dashboard shows a warning banner and `/api/stale` reports
   `traffic_check: "failed"`. A failed query is never mistaken for "no

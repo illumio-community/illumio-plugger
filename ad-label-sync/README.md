@@ -36,9 +36,9 @@ For LDAPS (encrypted), set `LDAP_SSL=true` and `LDAP_PORT=636`.
 | `LDAP_FILTER` | `(objectClass=computer)` | LDAP search filter |
 | `LDAP_SSL` | `false` | Use LDAPS (TLS) |
 | `MODE` | `analytics` | `analytics` = read-only analysis, `sync` = apply labels |
-| `DRY_RUN` | `false` | In `sync` mode, compute matches but don't write to the PCE (preview) |
+| `DRY_RUN` | `false` | In `sync` mode, compute matches but don't update workloads (preview). Label values that don't exist yet are still created in the PCE |
 | `SCAN_INTERVAL` | `3600` | Seconds between AD scans |
-| `MAPPING_RULES` | _(built-in)_ | Custom mapping rules as JSON array |
+| `MAPPING_RULES` | _(built-in)_ | Custom mapping rules as JSON array. Not in the settings form; set with `plugger config ad-label-sync MAPPING_RULES='[...]'` |
 | `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS verification for PCE |
 
 ### Analytics vs Sync Mode
@@ -51,7 +51,8 @@ For LDAPS (encrypted), set `LDAP_SSL=true` and `LDAP_PORT=636`.
   finds-or-creates the needed labels in the PCE, then overwrites **only the
   managed keys** (`role`, `app`, `env`, `loc`) it derived — any other labels
   on the workload are left untouched, and workloads with no match are skipped.
-  Set `DRY_RUN=true` to preview matches without writing. Only use after
+  Set `DRY_RUN=true` to preview matches without updating workloads (labels
+  that don't exist yet are still created). Only use after
   verifying analytics results. This mode **writes to the PCE** (creates
   labels, updates workload labels), so the plugin is marked `readwrite`.
 
@@ -64,9 +65,11 @@ Rules map AD attributes to Illumio label keys. Each rule has:
 - `value`: Label value to assign (`$0` = matched text, `$1` = first capture group)
 - `priority`: Higher priority rules override lower ones for the same target
 
-Built-in defaults derive env from OU path (prod/dev/staging), role from
-OU or group membership (web/db/processing), loc from the AD location
-field, and app from `extensionAttribute1`. Override with `MAPPING_RULES`.
+Built-in defaults derive env from OU path (prod/dev/staging/test/lab/qa),
+role from OU or group membership (web/db/processing/loadbalancer/dc), loc
+from the AD location field, and app, env and role from
+`extensionAttribute1`, `extensionAttribute2` and `extensionAttribute3`
+(these win over the OU and group rules). Override with `MAPPING_RULES`.
 
 ## Features
 

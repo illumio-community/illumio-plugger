@@ -23,8 +23,9 @@ Result: `10.0.1.1-3 → 10.0.2.1-2 : 5432/tcp permit`
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `POLL_INTERVAL` | `600` | Seconds between resolution runs |
+| `POLL_INTERVAL` | `3600` | Seconds between resolution runs |
 | `RESOLVE_DRAFT` | `false` | Resolve draft policy instead of active |
+| `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS certificate verification for the PCE |
 
 ## What It Resolves
 
@@ -44,10 +45,11 @@ For each enabled rule in each enabled ruleset:
 
 ## Dashboard
 
-Three views:
+Four views:
 
 - **Firewall Rules** — flat table: `# | Ruleset | Source Label | Source IPs | Dest Label | Dest IPs | Service | Action`. Click any row to expand all IPs. Searchable, copyable as TSV for Excel/Sheets.
 - **By Ruleset** — grouped view showing consumer/provider resolution per ruleset with IP counts
+- **Export Formats** — the resolved rules as Palo Alto PAN-OS `set` commands, Cisco ASA/IOS `access-list` lines, `iptables` commands or a generic one-line-per-rule ACL, with copy and download buttons
 - **JSON Export** — full JSON output with copy button, ready for firewall automation
 
 ## Export Formats
@@ -84,6 +86,7 @@ Tab-separated values for paste into Excel, Google Sheets, or firewall management
 | GET | `/` | Dashboard |
 | GET | `/healthz` | Health check |
 | GET | `/api/resolved` | Full resolved state |
+| GET | `/api/export/<format>` | Resolved rules as text; `<format>` is `paloalto`, `cisco`, `iptables` or `generic` |
 | POST | `/api/resolve` | Trigger immediate resolution |
 | GET | `/api/config` | Configuration |
 

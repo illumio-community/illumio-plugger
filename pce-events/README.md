@@ -17,15 +17,20 @@ plugger install pce-events
    plugger install pce-events
    ```
 
-2. Copy and edit the config:
+2. Start the plugin:
+   ```bash
+   plugger start pce-events
+   ```
+   If `~/.plugger/volumes/pce-events/config/config.yaml` does not exist and Plugger has a PCE connection configured, Plugger writes it at start from that connection: poll interval 60 s, timeout 120 s, web UI on port 8443, and one catch-all watcher to `PCEStdout`. An existing file is kept; Plugger only adds `pce_port` and `pce_timeout` to it when they are missing.
+
+3. Edit that file to add output plugins and watchers, then restart:
+   ```bash
+   plugger restart pce-events
+   ```
+   To start from your own file instead, put it there before the first start:
    ```bash
    cp config.yaml.example ~/.plugger/volumes/pce-events/config/config.yaml
    # Edit with your PCE credentials and output plugin settings
-   ```
-
-3. Start the plugin:
-   ```bash
-   plugger start pce-events
    ```
 
 4. Open the web UI (check the assigned port):
@@ -37,9 +42,7 @@ plugger install pce-events
 
 This plugin uses a `config.yaml` file (not environment variables) for all settings. The config file is mounted from the host via the `/config` volume.
 
-| Setting | Location | Description |
-|---------|----------|-------------|
-| `PCE_EVENTS_CONFIG` | env var, default `/config/config.yaml` | Path to the config file inside the container |
+The path of the config file is fixed: `/config/config.yaml` inside the container, which is `~/.plugger/volumes/pce-events/config/config.yaml` on the host. The plugin's metadata lists a setting `PCE_EVENTS_CONFIG`; changing it has no effect, because the container always starts with `--config /config/config.yaml`.
 
 ### Config File Reference
 
@@ -55,10 +58,12 @@ The `config.yaml` has two sections:
 | `pce_api_secret` | -- | API secret |
 | `pce_org` | `1` | Organization ID |
 | `pce_poll_interval` | `10` | Seconds between event polls |
-| `pce_timeout` | `60` | API request timeout |
-| `verify_tls` | `false` | Verify TLS certificates |
-| `httpd` | `true` | Enable web UI |
+| `pce_timeout` | `30` | API request timeout |
+| `verify_tls` | `true` | Verify TLS certificates |
+| `httpd` | `false` | Enable web UI |
 | `httpd_listener_port` | `8443` | Web UI port |
+
+The defaults apply to keys that are missing from the file. The file Plugger writes sets `pce_port` to the port of its PCE connection, `pce_poll_interval: 60`, `pce_timeout: 120` and `httpd: true`; `config.yaml.example` sets `pce_timeout: 60`, `verify_tls: false` and `httpd: true`.
 
 **`watchers`** -- Map event type regex patterns to output plugins:
 
@@ -71,10 +76,12 @@ watchers:
   "^user\\.(login|logout)":  # Match user auth events
     - plugin: PCEMail
       extra_data:
-        to_addr: security@example.com
+        subject: "PCE login event"
   ".*":                       # Catch-all
     - plugin: PCEStdout
 ```
+
+`PCEMail` sends to the address in `plugin_config.PCEMail.email_to`; a watcher's `extra_data` can set the `subject` and the `template`, not the recipient.
 
 ## Features
 
@@ -106,4 +113,4 @@ watchers:
 | `PCEServiceNow` | Create ServiceNow incidents |
 | `PCEJira` | Create Jira tickets |
 
-See `config.yaml.example` for the full configuration reference including all output plugin options.
+See `config.yaml.example` for a starting point. It has commented examples for `PCESlack`, `PCETeams`, `PCEMail`, `PCEWebhook` and `PCEPagerDuty`, not for every output plugin. Three keys in it differ from what the plugins read: `PCETeams` reads `webhook` (not `webhook_url`), `PCEPagerDuty` reads `api_key` (not `routing_key`), and `PCEMail` reads `email_from` and `email_to` (not `from_addr` and `to_addr`).

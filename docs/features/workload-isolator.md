@@ -1,6 +1,6 @@
 # Workload Isolator
 
-**Status:** Proposed
+**Status:** Shipped as the `workload-isolator` plugin (this document is the original proposal)
 **Priority:** High — fastest build, highest operational impact
 **Complexity:** Low
 **Dependencies:** PCE enforcement boundaries API

@@ -31,15 +31,16 @@ plugger install remedy-cmdb-sync
 | `MODE` | `analytics` | `analytics` or `sync` |
 | `SCAN_INTERVAL` | `3600` | Seconds between scans |
 | `MAPPING_RULES` | _(built-in)_ | Custom mapping rules as JSON array |
+| `PCE_TLS_SKIP_VERIFY` | `true` | Skip TLS verification for the PCE |
 
 ## Default Mapping Rules
 
 | Source Field | Maps To | Logic |
 |-------------|---------|-------|
 | `Environment` | `env` | Pattern match: prod, dev, test, staging, qa, uat |
-| `BusinessService` | `app` | Direct value mapping |
+| `BusinessService` | `app` | Whole value, lowercased, spaces replaced by hyphens |
 | `Category` | `app` | Fallback if no BusinessService |
-| `Site` / `Location` | `loc` | Direct value mapping |
+| `Site` / `Location` | `loc` | Whole value, lowercased, spaces replaced by hyphens; `Site` wins over `Location` |
 | `ShortDescription` | `role` | Pattern match: web, db, app, dns, mail, etc. |
 | `HostName` | `role` | Hostname prefix patterns (lower priority fallback) |
 
@@ -57,7 +58,7 @@ Override defaults via `MAPPING_RULES` env var (JSON array):
 - `source` — CMDB CI attribute name
 - `pattern` — Regex to match against the attribute value
 - `target` — Illumio label key (role, app, env, loc)
-- `value` — Label value (`$0` = matched text, `$1` = first capture group, or literal)
+- `value` — Label value (`$0` = matched text, `$1` = first capture group, or literal). The result is lowercased and its spaces become hyphens
 - `priority` — Higher priority rules override lower ones for the same target
 
 ## Features
