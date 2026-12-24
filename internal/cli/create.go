@@ -51,71 +51,9 @@ a plugger plugin. Templates available:
 				return fmt.Errorf("directory %q already exists", name)
 			}
 
-			var templateFS embed.FS
-			var templateRoot string
-			switch templateType {
-			case "go":
-				templateFS = goTemplate
-				templateRoot = "templates/go"
-			case "shell":
-				templateFS = shellTemplate
-				templateRoot = "templates/shell"
-			case "python":
-				templateFS = pythonTemplate
-				templateRoot = "templates/python"
-			case "javascript", "js":
-				templateFS = jsTemplate
-				templateRoot = "templates/javascript"
-			default:
-				return fmt.Errorf("unknown template type %q (use 'go', 'shell', 'python', or 'javascript')", templateType)
-			}
-
-			// Walk and copy template files
-			count := 0
-			err := fs.WalkDir(templateFS, templateRoot, func(path string, d fs.DirEntry, err error) error {
-				if err != nil {
-					return err
-				}
-
-				// Compute relative path from template root
-				relPath, _ := filepath.Rel(templateRoot, path)
-				destPath := filepath.Join(name, relPath)
-
-				// Strip .tmpl suffix for output filename
-				destPath = strings.TrimSuffix(destPath, ".tmpl")
-
-				if d.IsDir() {
-					return os.MkdirAll(destPath, 0755)
-				}
-
-				data, err := templateFS.ReadFile(path)
-				if err != nil {
-					return fmt.Errorf("reading template file %s: %w", path, err)
-				}
-
-				// Replace template placeholders
-				content := string(data)
-				content = strings.ReplaceAll(content, "my-plugin", name)
-				content = strings.ReplaceAll(content, "my-shell-plugin", name)
-				content = strings.ReplaceAll(content, "My Plugin", titleCase(name))
-				content = strings.ReplaceAll(content, "My Shell Plugin", titleCase(name))
-				content = strings.ReplaceAll(content, "my_plugin", strings.ReplaceAll(name, "-", "_"))
-				content = strings.ReplaceAll(content, "github.com/your-org/my-plugin", fmt.Sprintf("github.com/your-org/%s", name))
-
-				if err := os.WriteFile(destPath, []byte(content), 0644); err != nil {
-					return fmt.Errorf("writing %s: %w", destPath, err)
-				}
-
-				// Make scripts executable
-				if strings.HasSuffix(destPath, ".sh") || strings.HasSuffix(destPath, ".py") {
-					os.Chmod(destPath, 0755)
-				}
-
-				count++
-				return nil
-			})
+			count, err := scaffoldPlugin(name, name, templateType)
 			if err != nil {
-				return fmt.Errorf("scaffolding plugin: %w", err)
+				return err
 			}
 
 			fmt.Printf("Created plugin %q (%s template, %d files)\n\n", name, templateType, count)
@@ -140,6 +78,78 @@ a plugger plugin. Templates available:
 
 	cmd.Flags().StringVarP(&templateType, "template", "t", "go", "template type: go, shell, python, or javascript")
 	return cmd
+}
+
+// scaffoldPlugin writes the files of a template into dir, with the template's
+// placeholder names replaced by name. It returns the number of files written.
+func scaffoldPlugin(dir, name, templateType string) (int, error) {
+	var templateFS embed.FS
+	var templateRoot string
+	switch templateType {
+	case "go":
+		templateFS = goTemplate
+		templateRoot = "templates/go"
+	case "shell":
+		templateFS = shellTemplate
+		templateRoot = "templates/shell"
+	case "python":
+		templateFS = pythonTemplate
+		templateRoot = "templates/python"
+	case "javascript", "js":
+		templateFS = jsTemplate
+		templateRoot = "templates/javascript"
+	default:
+		return 0, fmt.Errorf("unknown template type %q (use 'go', 'shell', 'python', or 'javascript')", templateType)
+	}
+
+	// Walk and copy template files
+	count := 0
+	err := fs.WalkDir(templateFS, templateRoot, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+
+		// Compute relative path from template root
+		relPath, _ := filepath.Rel(templateRoot, path)
+		destPath := filepath.Join(dir, relPath)
+
+		// Strip .tmpl suffix for output filename
+		destPath = strings.TrimSuffix(destPath, ".tmpl")
+
+		if d.IsDir() {
+			return os.MkdirAll(destPath, 0755)
+		}
+
+		data, err := templateFS.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("reading template file %s: %w", path, err)
+		}
+
+		// Replace template placeholders
+		content := string(data)
+		content = strings.ReplaceAll(content, "my-plugin", name)
+		content = strings.ReplaceAll(content, "my-shell-plugin", name)
+		content = strings.ReplaceAll(content, "My Plugin", titleCase(name))
+		content = strings.ReplaceAll(content, "My Shell Plugin", titleCase(name))
+		content = strings.ReplaceAll(content, "my_plugin", strings.ReplaceAll(name, "-", "_"))
+		content = strings.ReplaceAll(content, "github.com/your-org/my-plugin", fmt.Sprintf("github.com/your-org/%s", name))
+
+		if err := os.WriteFile(destPath, []byte(content), 0644); err != nil {
+			return fmt.Errorf("writing %s: %w", destPath, err)
+		}
+
+		// Make scripts executable
+		if strings.HasSuffix(destPath, ".sh") || strings.HasSuffix(destPath, ".py") {
+			os.Chmod(destPath, 0755)
+		}
+
+		count++
+		return nil
+	})
+	if err != nil {
+		return count, fmt.Errorf("scaffolding plugin: %w", err)
+	}
+	return count, nil
 }
 
 func titleCase(s string) string {

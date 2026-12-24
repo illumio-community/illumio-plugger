@@ -157,8 +157,14 @@ func newInitCmd() *cobra.Command {
 				fmt.Println("  plugger run                        # Start everything + dashboard")
 			}
 			fmt.Println()
-			fmt.Println("Dashboard: http://localhost:8800")
-			fmt.Println("Registry:  http://localhost:8800/registry")
+			// The config written above turns TLS on; one that was already
+			// there may not have it.
+			scheme := "http"
+			if cfg, loadErr := config.Load(cfgPath); loadErr == nil && cfg.Plugger.TLS.Enabled {
+				scheme = "https"
+			}
+			fmt.Printf("Dashboard: %s://localhost:8800\n", scheme)
+			fmt.Printf("Registry:  %s://localhost:8800/registry\n", scheme)
 
 			return nil
 		},

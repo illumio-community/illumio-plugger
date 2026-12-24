@@ -18,17 +18,20 @@ RUN apk add --no-cache ca-certificates
 
 # Create non-root user
 RUN adduser -D -u 1000 plugin
-USER plugin
 
 # Copy the binary
 COPY --from=builder /plugin /usr/local/bin/plugin
 
-# Copy in-container metadata for plugger discovery.
-# Plugger reads /.plugger/metadata.yaml to discover ports, config, volumes.
+# Copy the manifest and the in-container metadata for plugger discovery.
+# `plugger install <image>` and registry installs read /.plugger/plugin.yaml;
+# /.plugger/metadata.yaml declares ports, config, volumes.
+COPY plugin.yaml /.plugger/plugin.yaml
 COPY .plugger/metadata.yaml /.plugger/metadata.yaml
 
-# Create data directory (matches volumes in metadata.yaml)
-RUN mkdir -p /data
+# Create data directory (matches volumes in metadata.yaml), owned by the plugin user
+RUN mkdir -p /data && chown plugin:plugin /data
+
+USER plugin
 
 # Expose ports declared in metadata.yaml
 EXPOSE 8080 9090

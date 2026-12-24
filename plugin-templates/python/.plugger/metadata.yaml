@@ -11,6 +11,16 @@ config:
     required: false
     type: int
     default: "60"
+  - name: PLUGIN_MODE
+    description: Behaviour of main.py (daemon, cron or event). Must match schedule.mode in plugin.yaml
+    required: false
+    type: string
+    default: "daemon"
+  - name: PCE_TLS_SKIP_VERIFY
+    description: Skip TLS certificate verification for the PCE
+    required: false
+    type: bool
+    default: "true"
 
 volumes:
   - path: /data
@@ -19,6 +29,7 @@ volumes:
 
 info:
   title: My Plugin
+  version: "0.1.0"         # keep equal to version in plugin.yaml
   description: A Python plugin for the Illumio Plugger framework (uses illumio SDK)
   author: Your Name
   license: Apache-2.0

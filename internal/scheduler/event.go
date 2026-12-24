@@ -150,7 +150,7 @@ func (e *EventScheduler) executeEvent(runID int, event json.RawMessage) {
 	tmpPlugin.EnvOverrides = overrides
 	pluggerEnv := plugin.PluggerEnvConfig{
 		PluggerURL:   "http://host.docker.internal:8800",
-		WebhookToken: e.deps.Config.Plugger.WebhookToken,
+		WebhookToken: e.deps.Config.EffectiveWebhookToken(),
 	}
 	env := tmpPlugin.BuildEnv(e.deps.Config.PCE, pluggerEnv)
 

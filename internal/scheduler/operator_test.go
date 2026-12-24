@@ -29,7 +29,19 @@ func startDaemon(t *testing.T, tune ...func(*DaemonScheduler)) (*DaemonScheduler
 		fn(ds)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
+	// Wait for the watch loop to end: it writes to the store, and the store's
+	// directory is removed right after this cleanup.
+	t.Cleanup(func() {
+		cancel()
+		ds.mu.Lock()
+		done := ds.done
+		ds.mu.Unlock()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Error("the watch loop did not end")
+		}
+	})
 	if err := ds.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -235,4 +247,82 @@ func TestEventSkipsAnUninstalledPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 	stayAt(t, rt, 0, "after an event for an uninstalled plugin")
+}
+
+// A container that starts and dies at once is a failed restart, however much
+// time the backoffs before it took. (A timer that cleared the count 30 seconds
+// after every restart once made a crash loop go on for ever.)
+func TestCrashLoopGivesUp(t *testing.T) {
+	_, deps, rt := startDaemon(t, func(ds *DaemonScheduler) {
+		ds.maxFails = 2
+		ds.backoffBase = 20 * time.Millisecond
+		ds.stableAfter = time.Minute // no container in this test lives that long
+	})
+
+	for want := 2; want <= 3; want++ {
+		rt.exit(1)
+		waitFor(t, "a restart", func() bool { return rt.starts() == want })
+	}
+	rt.exit(1)
+	waitFor(t, "the scheduler to give up", func() bool { return stored(t, deps).State == plugin.StateErrored })
+	stayAt(t, rt, 3, "after giving up")
+}
+
+// A container that ran for the stable window was a good start: its later exit
+// begins a new count.
+func TestExitAfterTheStableWindowStartsANewCount(t *testing.T) {
+	const stable = 30 * time.Millisecond
+	_, deps, rt := startDaemon(t, func(ds *DaemonScheduler) {
+		ds.maxFails = 1
+		ds.stableAfter = stable
+	})
+
+	for want := 2; want <= 4; want++ {
+		time.Sleep(4 * stable)
+		rt.exit(1)
+		waitFor(t, "a restart", func() bool { return rt.starts() == want })
+	}
+	if got := stored(t, deps).State; got != plugin.StateRunning {
+		t.Fatalf("stored state = %s, want running: each container ran longer than the stable window", got)
+	}
+}
+
+// A container that had to be restarted because its health check failed was
+// not a good start just because it stayed up: an unhealthy plugin stays up.
+// Restarts forced by the health check keep counting until one of them leads to
+// a container that stays healthy for much longer.
+func TestRepeatedHealthRestartsGiveUp(t *testing.T) {
+	const stable = 20 * time.Millisecond
+	ds, deps, rt := startDaemon(t, func(ds *DaemonScheduler) {
+		ds.maxFails = 1
+		ds.stableAfter = stable
+		ds.healthStableAfter = time.Hour
+	})
+
+	time.Sleep(3 * stable) // up longer than the stable window for a crash
+	ds.TriggerRestart()
+	waitFor(t, "the first health restart", func() bool { return rt.starts() == 2 })
+	time.Sleep(3 * stable)
+	ds.TriggerRestart()
+	waitFor(t, "the scheduler to give up", func() bool { return stored(t, deps).State == plugin.StateErrored })
+	stayAt(t, rt, 2, "after giving up")
+}
+
+// A health restart after a long healthy stretch begins a new count.
+func TestHealthRestartAfterALongHealthyStretchStartsANewCount(t *testing.T) {
+	const stable = 20 * time.Millisecond
+	ds, deps, rt := startDaemon(t, func(ds *DaemonScheduler) {
+		ds.maxFails = 1
+		ds.stableAfter = stable
+		ds.healthStableAfter = 2 * stable
+	})
+
+	for want := 2; want <= 4; want++ {
+		time.Sleep(6 * stable)
+		ds.TriggerRestart()
+		waitFor(t, "a health restart", func() bool { return rt.starts() == want })
+	}
+	if got := stored(t, deps).State; got != plugin.StateRunning {
+		t.Fatalf("stored state = %s, want running", got)
+	}
 }

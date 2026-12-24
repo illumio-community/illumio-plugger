@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/illumio/plugger/internal/config"
@@ -33,7 +34,7 @@ type Handler struct {
 	logger    *slog.Logger
 	tmpl      *template.Template
 	events    *EventRegistry
-	reports   *reports.Router
+	reports   atomic.Pointer[reports.Router] // swapped on reload; read through router()
 	restarter Restarter
 	metrics   *MetricsCollector
 
@@ -61,7 +62,42 @@ func (h *Handler) SetEventRegistry(r *EventRegistry) {
 
 // SetReportRouter attaches the report routing system.
 func (h *Handler) SetReportRouter(r *reports.Router) {
-	h.reports = r
+	h.reports.Store(r)
+}
+
+// router is the current report router, nil when no output is configured.
+func (h *Handler) router() *reports.Router {
+	return h.reports.Load()
+}
+
+// ReloadOutputs builds the report router again from the outputs in the config
+// and in the output store, and puts it in place of the current one. It is
+// called at start, on a reload, and when an output is added or removed on the
+// Reports page. On an error the current router stays.
+func (h *Handler) ReloadOutputs() error {
+	stored, _ := reports.NewOutputStore(h.deps.Config.Plugger.DataDir).List()
+	outputs := reports.MergeWithConfig(h.deps.Config.Plugger.Outputs, stored)
+
+	var next *reports.Router
+	if len(outputs) > 0 {
+		r, err := reports.NewRouter(outputs)
+		if err != nil {
+			return err
+		}
+		next = r
+	}
+	if old := h.reports.Swap(next); old != nil {
+		old.Stop() // sends what its digests still hold
+	}
+	slog.Info("outputs loaded", "outputs", len(outputs))
+	return nil
+}
+
+// StopReports stops the report router at shutdown.
+func (h *Handler) StopReports() {
+	if old := h.reports.Swap(nil); old != nil {
+		old.Stop()
+	}
 }
 
 // SetRestarter attaches the scheduler-backed restart trigger.
@@ -167,6 +203,7 @@ func (h *Handler) WrappedRoutes() http.Handler {
 
 	if h.deps.Config.Plugger.Auth.Enabled {
 		auth := NewAuthMiddleware(&h.deps.Config.Plugger.Auth)
+		auth.SetWebhookToken(h.deps.Config.EffectiveWebhookToken())
 		mux.HandleFunc("GET /login", auth.HandleLogin)
 		mux.HandleFunc("POST /login", auth.HandleLogin)
 		mux.HandleFunc("POST /api/auth/logout", auth.HandleLogout)
@@ -241,7 +278,34 @@ func (h *Handler) handleAPIListPlugins(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, "listing plugins", err)
 		return
 	}
-	h.json(w, http.StatusOK, plugins)
+	masked := make([]*plugin.Plugin, len(plugins))
+	for i, p := range plugins {
+		masked[i] = withoutSecrets(p)
+	}
+	h.json(w, http.StatusOK, masked)
+}
+
+// withoutSecrets is the plugin as the API shows it: the value of a secret
+// setting, and of anything the plugin does not declare (plugger cannot tell
+// what it is), is replaced by "***". The stored plugin is not changed.
+func withoutSecrets(p *plugin.Plugin) *plugin.Plugin {
+	if len(p.EnvOverrides) == 0 {
+		return p
+	}
+	shown := make(map[string]bool)
+	for _, s := range p.Settings() {
+		shown[s.Name] = !s.Secret()
+	}
+	out := *p
+	out.EnvOverrides = make(map[string]string, len(p.EnvOverrides))
+	for name, value := range p.EnvOverrides {
+		if shown[name] || value == "" {
+			out.EnvOverrides[name] = value
+		} else {
+			out.EnvOverrides[name] = "***"
+		}
+	}
+	return &out
 }
 
 // handleAPIGetPlugin returns JSON detail of a single plugin.
@@ -252,7 +316,7 @@ func (h *Handler) handleAPIGetPlugin(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	h.json(w, http.StatusOK, p)
+	h.json(w, http.StatusOK, withoutSecrets(p))
 }
 
 // render parses and executes templates fresh for each request.

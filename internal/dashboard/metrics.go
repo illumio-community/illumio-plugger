@@ -167,8 +167,8 @@ func (m *MetricsCollector) restartCounts() map[string]int {
 // reportCounts tallies recent reports per plugin from the report router.
 func (m *MetricsCollector) reportCounts() map[string]int {
 	counts := map[string]int{}
-	if m.h.reports != nil {
-		for _, rec := range m.h.reports.RecentReports() {
+	if router := m.h.router(); router != nil {
+		for _, rec := range router.RecentReports() {
 			counts[rec.Report.Plugin]++
 		}
 	}

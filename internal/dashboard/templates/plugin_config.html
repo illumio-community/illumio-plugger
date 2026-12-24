@@ -36,9 +36,9 @@
                 </label>
 
                 {{else if eq .Type "secret"}}
-                <input type="password" name="env_{{.Name}}"
-                    value="{{.Value}}"
-                    placeholder="{{if .Example}}{{.Example}}{{else}}Enter value...{{end}}"
+                <input type="password" name="env_{{.Name}}" autocomplete="new-password"
+                    value=""
+                    placeholder="{{if .Set}}Saved. Leave empty to keep it.{{else}}Enter value...{{end}}"
                     class="w-full px-3 py-2 bg-dark-700 border border-gray-600 rounded text-sm text-gray-200 placeholder-gray-600 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none font-mono">
 
                 {{else if eq .Type "int"}}

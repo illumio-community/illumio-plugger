@@ -8,15 +8,17 @@ RUN apk add --no-cache ca-certificates curl jq
 
 # Create non-root user
 RUN adduser -D -u 1000 plugin
-USER plugin
 
 # Copy entrypoint script
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 
-# Copy in-container metadata for plugger discovery
+# Copy the manifest and the in-container metadata for plugger discovery
+COPY plugin.yaml /.plugger/plugin.yaml
 COPY .plugger/metadata.yaml /.plugger/metadata.yaml
 
-# Create data directory (matches volumes in metadata.yaml)
-RUN mkdir -p /data
+# Create data directory (matches volumes in metadata.yaml), owned by the plugin user
+RUN mkdir -p /data && chown plugin:plugin /data
+
+USER plugin
 
 ENTRYPOINT ["sh", "/usr/local/bin/entrypoint.sh"]

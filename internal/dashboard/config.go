@@ -30,9 +30,10 @@ type configField struct {
 	Default     string
 	Example     string
 	Validation  string
-	Value       string // current effective value
+	Value       string // current effective value; empty for a secret, which is never sent to the browser
 	Source      string // "manifest", "metadata", or "override"
 	Secret      bool
+	Set         bool // a secret has a saved value (the form shows that, not the value)
 }
 
 // BuildConfigFields merges manifest env vars and metadata config into
@@ -92,7 +93,33 @@ func BuildConfigFields(p *plugin.Plugin) []configField {
 		})
 	}
 
+	// A secret does not go to the browser: the form shows whether one is
+	// saved, and an empty field on save means "keep it" (keepSavedSecrets).
+	for i := range fields {
+		if fields[i].Secret {
+			fields[i].Set = fields[i].Value != ""
+			fields[i].Value = ""
+		}
+	}
+
 	return fields
+}
+
+// keepSavedSecrets carries the saved secrets over into the overrides read from
+// a settings form. The form never holds a saved secret, so a secret field that
+// comes back empty was not touched.
+func keepSavedSecrets(p *plugin.Plugin, fields []configField, overrides map[string]string) {
+	for _, f := range fields {
+		if !f.Secret {
+			continue
+		}
+		if _, typed := overrides[f.Name]; typed {
+			continue
+		}
+		if saved, ok := p.EnvOverrides[f.Name]; ok && saved != "" {
+			overrides[f.Name] = saved
+		}
+	}
 }
 
 func (h *Handler) handleSaveConfig(w http.ResponseWriter, r *http.Request) {
@@ -130,6 +157,7 @@ func (h *Handler) handleSaveConfig(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	keepSavedSecrets(p, allFields, newOverrides)
 
 	// Validate required fields
 	var validationErrors []string
@@ -252,6 +280,9 @@ func (h *Handler) handleSaveConfigAll(w http.ResponseWriter, r *http.Request) {
 					pluginOverrides[p.Name][f.Name] = "false"
 				}
 			}
+		}
+		if pluginOverrides[p.Name] != nil {
+			keepSavedSecrets(p, fields, pluginOverrides[p.Name])
 		}
 	}
 

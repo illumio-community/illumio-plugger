@@ -11,7 +11,8 @@ import (
 )
 
 func (h *Handler) handleReportPublish(w http.ResponseWriter, r *http.Request) {
-	if h.reports == nil {
+	router := h.router()
+	if router == nil {
 		http.Error(w, "Report system not configured", http.StatusServiceUnavailable)
 		return
 	}
@@ -33,7 +34,7 @@ func (h *Handler) handleReportPublish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	go h.reports.Publish(&report)
+	go router.Publish(&report)
 
 	h.json(w, http.StatusAccepted, map[string]string{
 		"status": "accepted",
@@ -42,28 +43,31 @@ func (h *Handler) handleReportPublish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleReportList(w http.ResponseWriter, r *http.Request) {
-	if h.reports == nil {
+	router := h.router()
+	if router == nil {
 		h.json(w, http.StatusOK, []reports.ReportRecord{})
 		return
 	}
-	h.json(w, http.StatusOK, h.reports.RecentReports())
+	h.json(w, http.StatusOK, router.RecentReports())
 }
 
 func (h *Handler) handleReportStats(w http.ResponseWriter, r *http.Request) {
-	if h.reports == nil {
+	router := h.router()
+	if router == nil {
 		h.json(w, http.StatusOK, map[string]any{"configured": false, "outputs": 0})
 		return
 	}
 	h.json(w, http.StatusOK, map[string]any{
 		"configured": true,
-		"outputs":    h.reports.OutputCount(),
-		"channels":   h.reports.Stats(),
-		"recent":     len(h.reports.RecentReports()),
+		"outputs":    router.OutputCount(),
+		"channels":   router.Stats(),
+		"recent":     len(router.RecentReports()),
 	})
 }
 
 func (h *Handler) handleReportTest(w http.ResponseWriter, r *http.Request) {
-	if h.reports == nil {
+	router := h.router()
+	if router == nil {
 		h.json(w, http.StatusServiceUnavailable, map[string]string{"error": "Report system not configured"})
 		return
 	}
@@ -74,7 +78,7 @@ func (h *Handler) handleReportTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := h.reports.TestOutput(name)
+	err := router.TestOutput(name)
 	if err != nil {
 		h.json(w, http.StatusBadGateway, map[string]string{
 			"status": "failed",
@@ -95,9 +99,9 @@ func (h *Handler) handleReportsPage(w http.ResponseWriter, r *http.Request) {
 	var outputStats []reports.OutputStat
 	configured := false
 
-	if h.reports != nil {
-		recentReports = h.reports.RecentReports()
-		outputStats = h.reports.Stats()
+	if router := h.router(); router != nil {
+		recentReports = router.RecentReports()
+		outputStats = router.Stats()
 		configured = true
 	}
 
@@ -170,10 +174,14 @@ func (h *Handler) handleOutputAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	message := "Output added and active."
+	if err := h.ReloadOutputs(); err != nil {
+		message = "Output added, but it could not be activated: " + err.Error()
+	}
 	h.json(w, http.StatusOK, map[string]string{
 		"status":  "added",
 		"name":    name,
-		"message": "Output added. Restart plugger to activate.",
+		"message": message,
 	})
 }
 
@@ -190,10 +198,14 @@ func (h *Handler) handleOutputRemove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	message := "Output removed."
+	if err := h.ReloadOutputs(); err != nil {
+		message = "Output removed, but the outputs could not be reloaded: " + err.Error()
+	}
 	h.json(w, http.StatusOK, map[string]string{
 		"status":  "removed",
 		"name":    name,
-		"message": "Output removed. Restart plugger to apply.",
+		"message": message,
 	})
 }
 

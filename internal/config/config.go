@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/viper"
 )
@@ -173,8 +174,16 @@ func Load(cfgFile string) (*Config, error) {
 	viper.SetDefault("logging.level", "info")
 	viper.SetDefault("logging.format", "text")
 
+	// PLUGGER_<SECTION>_<KEY> overrides the file: PLUGGER_PCE_HOST for pce.host,
+	// PLUGGER_PLUGGER_AUTH_MASTERKEY for plugger.auth.masterKey. Each key is
+	// bound by name, so that a value which is in the environment only (a secret
+	// kept out of the file) is seen too.
 	viper.SetEnvPrefix("PLUGGER")
+	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	viper.AutomaticEnv()
+	for _, key := range envKeys {
+		_ = viper.BindEnv(key)
+	}
 
 	if err := viper.ReadInConfig(); err != nil {
 		if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
@@ -187,7 +196,35 @@ func Load(cfgFile string) (*Config, error) {
 		return nil, fmt.Errorf("parsing config: %w", err)
 	}
 
+	cfg.Plugger.DataDir = expandHome(cfg.Plugger.DataDir)
+	cfg.Plugger.TLS.CertFile = expandHome(cfg.Plugger.TLS.CertFile)
+	cfg.Plugger.TLS.KeyFile = expandHome(cfg.Plugger.TLS.KeyFile)
+	cfg.Logging.File = expandHome(cfg.Logging.File)
+
 	return &cfg, nil
+}
+
+// envKeys are the settings an environment variable can override. Lists
+// (outputs, API keys) are set in the file only.
+var envKeys = []string{
+	"pce.host", "pce.port", "pce.orgId", "pce.apiKey", "pce.apiSecret", "pce.tlsSkipVerify",
+	"plugger.dataDir", "plugger.network", "plugger.dockerSocket", "plugger.webhookToken",
+	"plugger.tls.enabled", "plugger.tls.certFile", "plugger.tls.keyFile",
+	"plugger.auth.enabled", "plugger.auth.masterKey",
+	"logging.level", "logging.format", "logging.file",
+}
+
+// expandHome turns a leading "~" into the home directory. The shell does that
+// on a command line, but not inside a config file.
+func expandHome(path string) string {
+	if path != "~" && !strings.HasPrefix(path, "~/") {
+		return path
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return path
+	}
+	return filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(path, "~"), "/"))
 }
 
 // WriteDefault writes a default config file to the given path.
@@ -213,9 +250,9 @@ plugger:
     # keyFile: ""     # Set both for BYO certificate
   auth:
     enabled: false
-    # masterKey: ""   # Master key that grants full access (set via PLUGGER_PLUGGER_AUTH_MASTERKEY env)
+    # masterKey: ""   # Master key that grants full access (or set PLUGGER_PLUGGER_AUTH_MASTERKEY)
     dashboard:
-      method: key     # "key" or "none"
+      method: key     # reserved: only key login exists
       sessionTTL: 86400  # session lifetime in seconds (24h)
     # keys:
     #   - key: "pk_your_api_key_here"

@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/illumio/plugger/internal/config"
 	"github.com/illumio/plugger/internal/reports"
@@ -157,7 +160,7 @@ Examples:
 			if len(severity) > 0 {
 				fmt.Printf("  Filter severity: %s\n", strings.Join(severity, ", "))
 			}
-			fmt.Println("\nRestart plugger to activate: plugger reload")
+			fmt.Println("\nActivate it: plugger reload")
 			return nil
 		},
 	}
@@ -279,7 +282,7 @@ func newOutputRemoveCmd() *cobra.Command {
 			}
 
 			fmt.Printf("Removed output %q\n", name)
-			fmt.Println("Restart plugger to apply: plugger reload")
+			fmt.Println("Apply it: plugger reload")
 			return nil
 		},
 	}
@@ -299,9 +302,7 @@ func newOutputTestCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
 
-			url := fmt.Sprintf("http://%s/api/reports/test/%s", addr, name)
-
-			status, errMsg, err := sendTestRequest(url)
+			status, errMsg, err := sendTestRequest(app.Config, addr, name)
 			if err != nil {
 				return fmt.Errorf("failed to reach plugger at %s: %w", addr, err)
 			}
@@ -318,12 +319,58 @@ func newOutputTestCmd() *cobra.Command {
 	return cmd
 }
 
-func sendTestRequest(url string) (status string, errMsg string, err error) {
-	resp, err := http.Post(url, "application/json", nil)
+// dashboardURL is the address of the running dashboard for a CLI call: https
+// when the dashboard serves TLS (what "plugger init" configures), http otherwise.
+func dashboardURL(cfg *config.Config, addr, path string) string {
+	scheme := "http"
+	if cfg.Plugger.TLS.Enabled {
+		scheme = "https"
+	}
+	return scheme + "://" + addr + path
+}
+
+// dashboardClient talks to the local dashboard. It trusts the certificate the
+// dashboard serves (the configured one, or the self-signed one in the data
+// directory) in addition to the system roots.
+func dashboardClient(cfg *config.Config) *http.Client {
+	client := &http.Client{Timeout: 60 * time.Second}
+	if !cfg.Plugger.TLS.Enabled {
+		return client
+	}
+	certFile := cfg.Plugger.TLS.CertFile
+	if certFile == "" {
+		certFile = config.TLSCertPath(cfg.Plugger.DataDir)
+	}
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool()
+	}
+	if pem, err := os.ReadFile(certFile); err == nil {
+		pool.AppendCertsFromPEM(pem)
+	}
+	client.Transport = &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}}
+	return client
+}
+
+func sendTestRequest(cfg *config.Config, addr, name string) (status string, errMsg string, err error) {
+	req, err := http.NewRequest(http.MethodPost, dashboardURL(cfg, addr, "/api/reports/test/"+name), nil)
+	if err != nil {
+		return "", "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	// The CLI reads the same config as the dashboard, so it can sign in with
+	// the master key when the dashboard asks for one.
+	if cfg.Plugger.Auth.Enabled && cfg.Plugger.Auth.MasterKey != "" {
+		req.Header.Set("Authorization", "Bearer "+cfg.Plugger.Auth.MasterKey)
+	}
+	resp, err := dashboardClient(cfg).Do(req)
 	if err != nil {
 		return "", "", err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		return "", "", fmt.Errorf("the dashboard refused the request (HTTP %d): the CLI signs in with plugger.auth.masterKey from the config", resp.StatusCode)
+	}
 
 	var result map[string]string
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {

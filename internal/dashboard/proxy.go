@@ -31,6 +31,7 @@ const pluggerProxyScript = `<script data-plugger-proxy>
     function rewrite(u) {
         if (typeof u !== 'string') return u;
         if (u.startsWith(B)) return u;
+        if (u.startsWith('/brand/')) return u; // served by plugger itself
         if (u.startsWith('/') && !u.startsWith('//')) return B.replace(/\/$/, '') + u;
         return u;
     }
@@ -263,6 +264,10 @@ func rewriteHTMLAttributes(body []byte, prefix string) []byte {
 
 		pathStr := string(path)
 		if strings.HasPrefix(pathStr, prefix) {
+			return match
+		}
+		// Brand assets are plugger's own, not the plugin's.
+		if strings.HasPrefix(pathStr, "/brand/") {
 			return match
 		}
 

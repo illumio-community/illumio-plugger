@@ -18,17 +18,20 @@ type DaemonScheduler struct {
 	deps   *lifecycle.Deps
 	plugin *plugin.Plugin
 
-	mu               sync.Mutex
-	cancel           context.CancelFunc
-	done             chan struct{}
-	consecutiveFails int
-	totalRestarts    int // lifetime count of (re)starts after the first, for metrics
-	maxFails         int
-	backoffBase      time.Duration
-	backoffCap       time.Duration
-	restartCh        chan struct{} // signals a forced restart (from health check)
-	pollInterval     time.Duration // how often the store is read while someone else has the plugin
-	handoverTimeout  time.Duration // how long a restart from outside may take before the scheduler takes over
+	mu                sync.Mutex
+	cancel            context.CancelFunc
+	done              chan struct{}
+	consecutiveFails  int
+	totalRestarts     int // lifetime count of (re)starts after the first, for metrics
+	maxFails          int
+	backoffBase       time.Duration
+	backoffCap        time.Duration
+	restartCh         chan struct{} // signals a forced restart (from health check)
+	pollInterval      time.Duration // how often the store is read while someone else has the plugin
+	handoverTimeout   time.Duration // how long a restart from outside may take before the scheduler takes over
+	stableAfter       time.Duration // a container that ran this long was a good start: its exit begins a new count
+	healthStableAfter time.Duration // the same for a restart forced by the health check, where staying up proves little
+	startedAt         time.Time     // when the container being watched was started
 }
 
 // NewDaemonScheduler creates a scheduler for a daemon-mode plugin.
@@ -44,6 +47,9 @@ func NewDaemonScheduler(deps *lifecycle.Deps, p *plugin.Plugin) *DaemonScheduler
 
 		pollInterval:    time.Second,
 		handoverTimeout: 3 * time.Minute,
+		stableAfter:     30 * time.Second,
+
+		healthStableAfter: 10 * time.Minute,
 	}
 }
 
@@ -116,6 +122,8 @@ func (d *DaemonScheduler) Start(ctx context.Context) error {
 		d.plugin.LastError = err.Error()
 		d.deps.Store.Put(d.plugin)
 		// Don't return error — let the watch loop retry
+	} else {
+		d.markStarted()
 	}
 
 	go d.watchLoop(ctx)
@@ -210,6 +218,16 @@ func (d *DaemonScheduler) watchLoop(ctx context.Context) {
 		}
 
 		d.mu.Lock()
+		// An unhealthy plugin stays up, so for a restart the health check
+		// forced, running for a while says less: ask for a longer stretch.
+		stableAfter := d.stableAfter
+		if forced {
+			stableAfter = d.healthStableAfter
+		}
+		if !d.startedAt.IsZero() && time.Since(d.startedAt) >= stableAfter && d.consecutiveFails > 0 {
+			slog.Info("daemon was stable, reset backoff", "plugin", d.plugin.Name)
+			d.consecutiveFails = 0
+		}
 		d.consecutiveFails++
 		fails := d.consecutiveFails
 		d.mu.Unlock()
@@ -275,19 +293,18 @@ func (d *DaemonScheduler) watchLoop(ctx context.Context) {
 		d.mu.Lock()
 		d.totalRestarts++
 		d.mu.Unlock()
-
-		// Reset fails after successful start + stability window
-		go func() {
-			select {
-			case <-ctx.Done():
-			case <-time.After(30 * time.Second):
-				d.mu.Lock()
-				d.consecutiveFails = 0
-				d.mu.Unlock()
-				slog.Info("daemon stable, reset backoff", "plugin", d.plugin.Name)
-			}
-		}()
+		d.markStarted()
 	}
+}
+
+// markStarted notes when the watched container came up. Whether a restart was
+// a good one is judged when that container ends: only one that ran for
+// stableAfter clears the failure count. A timer would clear it for a container
+// that died long before, and a crash loop would never be given up on.
+func (d *DaemonScheduler) markStarted() {
+	d.mu.Lock()
+	d.startedAt = time.Now()
+	d.mu.Unlock()
 }
 
 // exitVerdict is what the end of the watched container turned out to be.
@@ -333,6 +350,7 @@ func (d *DaemonScheduler) afterExit(ctx context.Context, watched string, gaveUp 
 			d.mu.Lock()
 			d.plugin = fresh
 			d.consecutiveFails = 0
+			d.startedAt = time.Now()
 			d.mu.Unlock()
 			slog.Info("watching the container started from the CLI or dashboard", "plugin", name)
 			return exitAdopted

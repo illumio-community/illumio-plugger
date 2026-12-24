@@ -4,7 +4,13 @@ version: 0.1.0
 image: my-plugin:latest
 
 schedule:
-  mode: daemon
+  mode: daemon             # daemon | cron | event (change PLUGIN_MODE below with it)
+  # cron: "0 */6 * * *"   # required for mode: cron
+
+# Required for mode: event
+# events:
+#   types:
+#     - workload.create
 
 env:
   - name: MY_PLUGIN_SETTING
@@ -13,6 +19,15 @@ env:
   - name: POLL_INTERVAL
     required: false
     default: "60"
+  # main.py picks its behaviour from PLUGIN_MODE (daemon | cron | event).
+  # Plugger does not set it from schedule.mode: change both together.
+  - name: PLUGIN_MODE
+    required: false
+    default: "daemon"
+  # "true" skips PCE certificate verification, "false" enforces it.
+  - name: PCE_TLS_SKIP_VERIFY
+    required: false
+    default: "true"
 
 resources:
   memoryLimit: 256m

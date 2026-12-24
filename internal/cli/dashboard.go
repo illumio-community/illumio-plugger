@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"crypto/tls"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -26,14 +25,7 @@ func newDashboardCmd() *cobra.Command {
 			if certFile != "" && keyFile != "" {
 				slog.Info("starting dashboard with TLS", "addr", addr)
 				fmt.Printf("Plugger Dashboard: https://%s\n", addr)
-				server := &http.Server{
-					Addr:    addr,
-					Handler: mux,
-					TLSConfig: &tls.Config{
-						MinVersion: tls.VersionTLS12,
-					},
-				}
-				return server.ListenAndServeTLS(certFile, keyFile)
+				return serveDashboardTLS(addr, certFile, keyFile, mux)
 			}
 
 			slog.Warn("starting dashboard WITHOUT TLS", "addr", addr)

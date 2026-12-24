@@ -45,6 +45,7 @@ volumes:
 # Plugin metadata for display in `plugger status` and dashboard
 info:
   title: My Plugin
+  version: "0.1.0"         # keep equal to version in plugin.yaml
   description: A template plugin for the Illumio Plugger framework
   author: Your Name
   license: Apache-2.0

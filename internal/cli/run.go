@@ -2,14 +2,13 @@ package cli
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -20,7 +19,6 @@ import (
 	"github.com/illumio/plugger/internal/health"
 	"github.com/illumio/plugger/internal/lifecycle"
 	"github.com/illumio/plugger/internal/plugin"
-	"github.com/illumio/plugger/internal/reports"
 	"github.com/illumio/plugger/internal/scheduler"
 	"github.com/spf13/cobra"
 )
@@ -49,10 +47,13 @@ This is the production way to run plugger — suitable for systemd/launchd.`,
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 
-			// Write PID file immediately so reload works
-			pidFile := filepath.Join(app.Config.Plugger.DataDir, "plugger.pid")
-			os.WriteFile(pidFile, []byte(fmt.Sprintf("%d", os.Getpid())), 0644)
-			defer os.Remove(pidFile)
+			// One orchestrator per data directory. This also writes the PID
+			// file, so reload works from here on.
+			release, err := claimInstance(app.Config.Plugger.DataDir)
+			if err != nil {
+				return err
+			}
+			defer release()
 
 			// Reconcile stored state vs actual containers
 			slog.Info("reconciling plugin state...")
@@ -127,7 +128,7 @@ This is the production way to run plugger — suitable for systemd/launchd.`,
 			fmt.Printf("Plugger running: %d plugin(s) active\n", activeCount)
 
 			// Set up event webhook registry
-			eventRegistry := dashboard.NewEventRegistry(app.Config.Plugger.WebhookToken)
+			eventRegistry := dashboard.NewEventRegistry(app.Config.EffectiveWebhookToken())
 			for name, es := range eventSchedulers {
 				eventRegistry.Register(name, es)
 			}
@@ -137,27 +138,14 @@ This is the production way to run plugger — suitable for systemd/launchd.`,
 					addr, tok[:8])
 			}
 
-			// Set up report router — merge config.yaml outputs with stored outputs
-			var reportRouter *reports.Router
-			outputStore := reports.NewOutputStore(app.Config.Plugger.DataDir)
-			storedOutputs, _ := outputStore.List()
-			allOutputs := reports.MergeWithConfig(app.Config.Plugger.Outputs, storedOutputs)
-			if len(allOutputs) > 0 {
-				var err error
-				reportRouter, err = reports.NewRouter(allOutputs)
-				if err != nil {
-					slog.Warn("failed to initialize report router", "error", err)
-				} else {
-					slog.Info("report router initialized", "outputs", reportRouter.OutputCount())
-				}
-			}
-
-			// Start dashboard
+			// Start dashboard. It owns the report router: reports come in over
+			// its API, and it loads the outputs again on a reload.
+			var handler *dashboard.Handler
 			if !noDashboard {
-				handler := dashboard.NewHandler(app.Store, app.Runtime, app.Config, app.Logger)
+				handler = dashboard.NewHandler(app.Store, app.Runtime, app.Config, app.Logger)
 				handler.SetEventRegistry(eventRegistry)
-				if reportRouter != nil {
-					handler.SetReportRouter(reportRouter)
+				if err := handler.ReloadOutputs(); err != nil {
+					slog.Warn("failed to initialize report router", "error", err)
 				}
 				handler.SetRestarter(schedulerRestarter{schedulers: schedulers})
 				handler.SetConfigPath(config.Path(cfgFile))
@@ -174,14 +162,7 @@ This is the production way to run plugger — suitable for systemd/launchd.`,
 					if certFile != "" && keyFile != "" {
 						slog.Info("dashboard starting with TLS", "addr", addr)
 						fmt.Printf("Dashboard: https://%s\n", addr)
-						server := &http.Server{
-							Addr:    addr,
-							Handler: mux,
-							TLSConfig: &tls.Config{
-								MinVersion: tls.VersionTLS12,
-							},
-						}
-						if err := server.ListenAndServeTLS(certFile, keyFile); err != nil {
+						if err := serveDashboardTLS(addr, certFile, keyFile, mux); err != nil {
 							slog.Error("dashboard TLS error", "error", err)
 						}
 					} else {
@@ -223,6 +204,13 @@ This is the production way to run plugger — suitable for systemd/launchd.`,
 					// this same pointer, and must all start containers with the new values.
 					*app.Config = *newCfg
 
+					// Outputs added or removed since the start (CLI, config file).
+					if handler != nil {
+						if err := handler.ReloadOutputs(); err != nil {
+							slog.Warn("failed to reload outputs, keeping the current ones", "error", err)
+						}
+					}
+
 					// Restart all running plugins (they get new env vars from updated config)
 					slog.Info("restarting all plugins with new config...")
 					restarted := restartSchedulers(ctx, schedulers)
@@ -258,8 +246,8 @@ This is the production way to run plugger — suitable for systemd/launchd.`,
 				}
 			}
 
-			if reportRouter != nil {
-				reportRouter.Stop()
+			if handler != nil {
+				handler.StopReports()
 			}
 
 			slog.Info("plugger stopped")
@@ -314,8 +302,10 @@ func reconcileState(ctx context.Context, deps *lifecycle.Deps) error {
 	}
 
 	containerByName := make(map[string]bool)
+	idByName := make(map[string]string)
 	for _, c := range containers {
 		containerByName[c.Name] = c.Running
+		idByName[c.Name] = c.ID
 	}
 
 	// Get stored plugins
@@ -337,6 +327,10 @@ func reconcileState(ctx context.Context, deps *lifecycle.Deps) error {
 		} else if exists && running {
 			if p.State != plugin.StateRunning {
 				slog.Info("reconcile: container running, updating state", "plugin", p.Name)
+				p.State = plugin.StateRunning
+				p.ContainerID = idByName[containerName]
+				p.LastError = ""
+				deps.Store.Put(p)
 			}
 			// Check if container has stale PCE credentials
 			if p.ContainerID != "" && hasStaleCredentials(ctx, deps, p) {
@@ -512,4 +506,15 @@ func resolveTLSCerts(cfg *config.Config) (certFile, keyFile string) {
 	}
 	slog.Info("generated self-signed TLS certificate", "cert", certPath)
 	return certPath, keyPath
+}
+
+// serveDashboardTLS serves the dashboard over HTTPS on addr. Plain HTTP on the
+// same port is kept for the calls plugin containers make (they are given a
+// plain-HTTP PLUGGER_URL); everything else is redirected to HTTPS.
+func serveDashboardTLS(addr, certFile, keyFile string, handler http.Handler) error {
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	return dashboard.ServeTLS(ln, certFile, keyFile, handler)
 }

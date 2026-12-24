@@ -26,9 +26,30 @@ import (
 //   - Which plugin is being accessed (from URL path)
 //   - Whether the access level (read/write) permits the HTTP method
 type AuthMiddleware struct {
-	config *config.AuthConfig
-	keyMap map[string]*config.APIKeyConfig // key value -> config for fast lookup
-	secret []byte                          // HMAC secret derived from master key or first key
+	config       *config.AuthConfig
+	keyMap       map[string]*config.APIKeyConfig // key value -> config for fast lookup
+	secret       []byte                          // HMAC secret derived from master key or first key
+	webhookToken string                          // what plugins sign their calls with; opens webhookPaths only
+}
+
+// webhookPaths are the calls plugin containers and event sources make. They
+// carry the webhook token, which is not an API key.
+var webhookPaths = map[string]bool{
+	"/api/reports/publish": true,
+	"/api/events/trigger":  true,
+}
+
+// writeExemptPaths are the non-read calls a key without write access may make:
+// signing out, and the two webhook calls when made with an API key.
+var writeExemptPaths = map[string]bool{
+	"/api/auth/logout":     true,
+	"/api/reports/publish": true,
+	"/api/events/trigger":  true,
+}
+
+// SetWebhookToken sets the token that opens the webhook paths.
+func (a *AuthMiddleware) SetWebhookToken(token string) {
+	a.webhookToken = token
 }
 
 const (
@@ -75,6 +96,13 @@ func (a *AuthMiddleware) Wrap(next http.Handler) http.Handler {
 		// Try to extract a token from the request
 		token := a.extractToken(r)
 
+		// A plugin's report or an event source's trigger: the webhook token
+		// is enough, here and nowhere else.
+		if webhookPaths[r.URL.Path] && a.isWebhookToken(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+
 		// Try session cookie if no bearer/query token
 		var key *config.APIKeyConfig
 		if token != "" {
@@ -116,15 +144,35 @@ func (a *AuthMiddleware) Wrap(next http.Handler) http.Handler {
 				}
 				return
 			}
-			// Changing global settings (the PCE connection) takes a write key.
-			if strings.HasPrefix(r.URL.Path, "/settings") && !isReadMethod(r.Method) && key.Access != "write" {
-				http.Error(w, "Forbidden: changing settings needs a key with write access", http.StatusForbidden)
+			// Changing anything that is not one plugin's own (the PCE connection,
+			// all-plugin settings, registry installs, outputs) takes a write key.
+			if !isReadMethod(r.Method) && key.Access != "write" && !writeExemptPaths[r.URL.Path] {
+				if a.isAPIRequest(r) {
+					http.Error(w, `{"error":"forbidden: this change needs a key with write access"}`, http.StatusForbidden)
+				} else {
+					http.Error(w, "Forbidden: this change needs a key with write access", http.StatusForbidden)
+				}
 				return
 			}
 		}
 
 		next.ServeHTTP(w, r)
 	})
+}
+
+// isWebhookToken reports whether the request carries the webhook token, as a
+// Bearer token or as ?token=.
+func (a *AuthMiddleware) isWebhookToken(r *http.Request) bool {
+	if a.webhookToken == "" {
+		return false
+	}
+	want := []byte(a.webhookToken)
+	if auth := r.Header.Get("Authorization"); strings.HasPrefix(auth, "Bearer ") {
+		if subtle.ConstantTimeCompare([]byte(strings.TrimPrefix(auth, "Bearer ")), want) == 1 {
+			return true
+		}
+	}
+	return subtle.ConstantTimeCompare([]byte(r.URL.Query().Get("token")), want) == 1
 }
 
 // ValidateKey checks a token against the master key and all configured API keys.

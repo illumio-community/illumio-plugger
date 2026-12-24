@@ -11,6 +11,11 @@ config:
     required: false
     type: int
     default: "60"
+  - name: PLUGIN_MODE
+    description: Behaviour of entrypoint.sh (daemon, cron or event). Must match schedule.mode in plugin.yaml
+    required: false
+    type: string
+    default: "daemon"
 
 volumes:
   - path: /data
@@ -19,6 +24,7 @@ volumes:
 
 info:
   title: My Shell Plugin
+  version: "0.1.0"         # keep equal to version in plugin.yaml
   description: A shell-based plugin for the Illumio Plugger framework
   author: Your Name
   license: Apache-2.0

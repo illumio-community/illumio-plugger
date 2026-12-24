@@ -4,6 +4,9 @@ my-plugin — Plugger plugin for Illumio PCE.
 
 PCE connection details are injected as environment variables:
   PCE_HOST, PCE_PORT, PCE_ORG_ID, PCE_API_KEY, PCE_API_SECRET
+
+PCE_TLS_SKIP_VERIFY and PLUGIN_MODE are not injected by plugger: they come
+from the env section of plugin.yaml.
 """
 
 import json

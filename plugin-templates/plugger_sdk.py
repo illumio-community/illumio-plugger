@@ -32,6 +32,7 @@ Uploads: set app.max_body_bytes to cap request bodies; a larger request gets a
 Env vars injected by plugger:
     PCE_HOST, PCE_PORT, PCE_ORG_ID, PCE_API_KEY, PCE_API_SECRET
     PLUGGER_PLUGIN_NAME, PLUGGER_URL, PLUGGER_WEBHOOK_TOKEN
+Not injected by plugger, read if the plugin declares it in plugin.yaml:
     PCE_TLS_SKIP_VERIFY (default "true"): "false" enables certificate verification
 """
 

@@ -74,9 +74,9 @@
                     <span class="text-sm text-gray-400">Enabled</span>
                 </label>
                 {{else if eq .Type "secret"}}
-                <input type="password" name="{{$pluginName}}::{{.Name}}"
-                    value="{{.Value}}"
-                    placeholder="{{if .Default}}{{.Default}}{{else}}Enter value...{{end}}"
+                <input type="password" name="{{$pluginName}}::{{.Name}}" autocomplete="new-password"
+                    value=""
+                    placeholder="{{if .Set}}Saved. Leave empty to keep it.{{else}}Enter value...{{end}}"
                     class="w-full px-3 py-1.5 bg-dark-700 border border-gray-600 rounded text-sm text-gray-200 placeholder-gray-600 focus:border-blue-500 focus:outline-none font-mono">
                 {{else if eq .Type "int"}}
                 <input type="number" name="{{$pluginName}}::{{.Name}}"

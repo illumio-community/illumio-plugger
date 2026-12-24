@@ -3,6 +3,9 @@ FROM node:20-slim
 # Copy plugin code — no npm install needed (zero external dependencies)
 COPY package.json /app/package.json
 COPY main.js /app/main.js
+
+# Copy the manifest and the in-container metadata for plugger discovery
+COPY plugin.yaml /.plugger/plugin.yaml
 COPY .plugger/metadata.yaml /.plugger/metadata.yaml
 RUN mkdir -p /data && chown node:node /data
 

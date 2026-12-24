@@ -19,11 +19,13 @@ func newReloadCmd() *cobra.Command {
 
 This sends SIGHUP to the running plugger process, which:
   1. Re-reads ~/.plugger/config.yaml
-  2. Stops all running plugin containers
-  3. Restarts them with the new config (new PCE credentials, env vars, etc.)
+  2. Loads the outputs again (config file and "plugger output add/remove")
+  3. Stops all plugin containers and starts every installed plugin with the
+     new config (new PCE credentials, env vars, etc.)
 
 The dashboard stays up throughout. Use this after changing PCE credentials,
-plugin settings, or auth configuration.`,
+plugin settings or outputs. Changes under plugger.auth and plugger.tls need a
+restart of "plugger run".`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dataDir := app.Config.Plugger.DataDir
 			pidFile := filepath.Join(dataDir, "plugger.pid")
